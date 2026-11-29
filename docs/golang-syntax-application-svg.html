@@ -1224,7 +1224,7 @@ rg -n "&lt;svg|viewBox|keyword-cards|scenario-cards" \
       {
         key: "for",
         kind: "迭代與重試",
-        steps: ["設定正數嘗試上限", "每輪呼叫一次", "未達上限才等待", "成功或最後失敗即回傳"],
+        steps: ["先驗證嘗試上限", "每輪呼叫一次", "失敗且未達上限才等待", "成功或最後失敗即回傳"],
         code: ["if maxAttempts < 1 { return errors.New(\"invalid attempt limit\") }", "var err error", "for attempt := 1; attempt <= maxAttempts; attempt++ {", "    err = call()", "    if err == nil { return nil }", "    if attempt == maxAttempts { return err }", "    wait(attempt - 1)", "}", "return err"].join("\n"),
         check: "另需匯入 errors。call 僅回傳可重試錯誤；wait 接受零起算的退避索引。長等待改用可取消的 context。",
       },
@@ -1408,17 +1408,6 @@ rg -n "&lt;svg|viewBox|keyword-cards|scenario-cards" \
 	          ["decision", "Decision", "是否保留診斷?"],
 	          ["process", "Process", "回錯或記錄"],
 	          ["terminator", "End", "未知輸入可觀測"],
-	        ],
-	      },
-	      for: {
-	        flowTitle: "for：迭代與退出流程",
-	        branchLabels: { pass: "未達上限", review: "成功／達上限" },
-	        nodes: [
-	          ["terminator", "Start", "設定嘗試上限"],
-	          ["process", "Process", "執行一次呼叫"],
-	          ["decision", "Decision", "成功或達上限？"],
-	          ["process", "Process", "退避等待"],
-	          ["terminator", "End", "回傳結果"],
 	        ],
 	      },
 	      range: {
@@ -1790,19 +1779,14 @@ rg -n "&lt;svg|viewBox|keyword-cards|scenario-cards" \
         : `M${approachStart} ${start.cy} C${approachStart + smooth} ${start.cy} ${approachBend - smooth} ${decision.cy} ${approachBend} ${decision.cy} H${decisionTip}`;
 	      svgPath(svg, decisionApproach, markerId, { stroke: route, width: 3.2 });
 	      svgPath(svg, `M${decisionRight + 2} ${decision.cy} H${process.x - 2}`, markerId, { stroke: route, width: 3.2 });
-	      const isRetry = flowSource.key === "for";
-      const isRange = flowSource.key === "range";
-      const exitsWithoutRightNode = isRetry || isRange || flowSource.key === "select" || flowSource.key === "goto";
+	      const isRange = flowSource.key === "range";
+      const exitsWithoutRightNode = isRange || flowSource.key === "select" || flowSource.key === "goto";
       if (exitsWithoutRightNode) {
         // Leave optical padding for the labels near the curved terminator edges.
         start.labelY += 4;
         end.labelY += 4;
       }
-      if (isRetry) {
-        const attemptX = second.x + second.width / 2;
-        const backoffX = process.x + process.width / 2;
-        svgPath(svg, `M${backoffX} ${process.y - 2} V54 H${attemptX} V${second.y - 2}`, markerId, { stroke: route, width: 3.2 });
-      } else if (isRange) {
+      if (isRange) {
         const processX = process.x + process.width / 2;
         const decisionTop = decision.cy - decision.height / 2 - 2;
         svgPath(svg, `M${processX} ${process.y - 2} V54 H${decision.cx} V${decisionTop}`, markerId, { stroke: route, width: 3.2 });
@@ -1823,6 +1807,34 @@ rg -n "&lt;svg|viewBox|keyword-cards|scenario-cards" \
 
     // These examples have explicit paths, not the shared five-node chain.
     const loopFlows = {
+      for: {
+        flowTitle: "for：有限次重試與提早回傳",
+        description: "若嘗試上限小於 1，回傳設定錯誤且不呼叫。每輪只呼叫一次；成功回傳 nil，最後一次失敗回傳原錯誤。只有失敗且仍有下一輪時才用 wait(attempt - 1) 等待，接著遞增次數再嘗試。",
+        compact: ["先驗證上限", "小於 1：直接回傳設定錯誤，不呼叫、不等待。上限有效：從第 1 次開始。",
+          "成功：立即回傳 nil，不等待。",
+          "失敗且已達上限：回傳本次錯誤，不再等待。",
+          "失敗且未達上限：wait(attempt - 1)，遞增次數，再執行一次呼叫。"],
+        nodes: [
+          ["limit-valid","decision","Decision","上限 < 1？",91,161,156,86],
+          ["invalid","terminator","Return","設定錯誤",91,259,158,52],
+          ["call","process","Call","執行一次呼叫",281,161,144,56],
+          ["ok","decision","Decision","成功？",474,161,140,84],
+          ["nil","terminator","Return","nil",474,69,160,48],
+          ["limit-hit","decision","Decision","已達上限？",474,262,152,82],
+          ["error","terminator","Return","回傳本次錯誤",474,349,174,50],
+          ["wait","process","Backoff","wait(attempt - 1)",246,262,156,54],
+        ],
+        edges: [
+          ["limit-valid","invalid","M91 206 V231","是",114,222],
+          ["limit-valid","call","M171 161 H207","否",188,150],
+          ["call","ok","M355 161 H402"],
+          ["ok","nil","M474 117 V95","成功",510,108],
+          ["ok","limit-hit","M474 205 V219","失敗",509,217],
+          ["limit-hit","error","M474 305 V322","已達",509,313],
+          ["limit-hit","wait","M396 262 H326","失敗且未達上限",362,250],
+          ["wait","call","M246 233 V214 H281 V191","次數 +1",250,204],
+        ],
+      },
       select: {
         flowTitle: "select：等待取消或接收工作",
         description: "選中取消即回傳 ctx.Err()。選中 jobs 時先檢查接收成功與否；關閉且排空回傳 errJobsClosed，有緩衝資料（含有效零值）則交給 process(job)。多個 case 就緒時不保證優先順序。",
@@ -2084,7 +2096,7 @@ rg -n "&lt;svg|viewBox|keyword-cards|scenario-cards" \
       const reviewLines = Math.max(1, Math.ceil(Array.from(item.check).length / 14));
       const panelHeight = Math.max(116, 48 + (codeLines.length - 1) * 17 + 14,
                                    54 + (reviewLines - 1) * 16 + 14);
-      const panelsTop = item.key === "chan" ? 342 : 284;
+      const panelsTop = item.key === "for" ? 391 : item.key === "chan" ? 342 : 284;
       const chartHeight = panelsTop + panelHeight + 30;
       const chartWidth = 652; // Keep the right terminator stroke inside viewBox.
 	      svg.setAttribute("viewBox", `0 0 ${chartWidth} ${chartHeight}`);
