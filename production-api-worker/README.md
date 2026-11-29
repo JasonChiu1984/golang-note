@@ -495,7 +495,9 @@ cd .. && node scripts/check-openapi-contract.mjs
 
 ## Idempotency Key Contract
 
-建立型 API 常被 client、gateway 或 queue retry 重送。`POST /jobs` 支援 `Idempotency-Key` header：第一次請求會建立 job 並 enqueue；同一 key 的後續重試回同一個 job，不再次 enqueue。空 header 保持原本每次建立新 job 的教學行為。
+建立型 API 常被 client、gateway 或 queue retry 重送。`POST /jobs` 支援 `Idempotency-Key` header：未命中既有 key 的有效請求會先建立 job，再嘗試入列；命中既有 key 時回原 job，不再次入列。沒有 key 的有效請求不走去重。
+
+第一次入列若因佇列已滿收到 `503 queue_full`，同 key 重送即使回 `202`，也可能只是讀回原本的 `failed` job，不是重新排隊。請查回應的 `status`，而非只看 HTTP 代碼。詳見 [POST /jobs 合約](docs/api-contract.md#post-jobs)。
 
 | 項目 | 合約 |
 |---|---|

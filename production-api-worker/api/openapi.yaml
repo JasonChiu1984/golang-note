@@ -189,7 +189,7 @@ paths:
     post:
       tags:
         - jobs
-      summary: Create a job and enqueue worker processing
+      summary: Create and enqueue a new job or return an existing job for the same key
       operationId: createJob
       security:
         - bearerAuth: []
@@ -210,7 +210,10 @@ paths:
                   payload: image
       responses:
         "202":
-          description: Job accepted and queued
+          description: >-
+            A new job was queued, or the existing job was returned for the same
+            idempotency key without another enqueue. Check the returned status:
+            it can be failed on a replay after a prior queue_full rejection.
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestID"

@@ -269,6 +269,44 @@ func TestIdempotencyKeyContract(t *testing.T) {
 	}
 }
 
+func TestIdempotencyKeyContractQueueFullReplay(t *testing.T) {
+	queue := &fakeQueue{err: domain.ErrQueueFull}
+	h := newContractHandlerWithQueue(t, queue)
+	send := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/jobs", strings.NewReader(`{"name":"resize","payload":"image"}`))
+		req.Header.Set(idempotencyKeyHeader, "offline-queue-replay")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	first := send()
+	if first.Code != http.StatusServiceUnavailable || len(queue.got) != 1 {
+		t.Fatalf("first status=%d body=%s attempts=%d", first.Code, first.Body.String(), len(queue.got))
+	}
+	var rejection errorResponse
+	if err := json.NewDecoder(first.Body).Decode(&rejection); err != nil {
+		t.Fatal(err)
+	}
+	if rejection.Error.Code != "queue_full" {
+		t.Fatalf("rejection code = %q, want queue_full", rejection.Error.Code)
+	}
+	rejectedID := queue.got[0].JobID
+	// A healthy queue must not re-admit a job for an already recorded key.
+	queue.err = nil
+	replay := send()
+	if replay.Code != http.StatusAccepted {
+		t.Fatalf("replay status=%d body=%s", replay.Code, replay.Body.String())
+	}
+	var row domain.Job
+	if err := json.NewDecoder(replay.Body).Decode(&row); err != nil {
+		t.Fatal(err)
+	}
+	if row.ID != rejectedID || row.Status != domain.JobFailed || len(queue.got) != 1 {
+		t.Fatalf("row=%+v rejected=%s attempts=%d", row, rejectedID, len(queue.got))
+	}
+	t.Logf("first=%d replay=%d id=%s status=%s enqueue-attempts=%d", first.Code, replay.Code, row.ID, row.Status, len(queue.got))
+}
+
 func TestAPILatencyMetricsContract(t *testing.T) {
 	handler := newContractHandler(t, nil)
 

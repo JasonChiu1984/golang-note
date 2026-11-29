@@ -173,9 +173,17 @@ node scripts/check-api-security-contract.mjs
 Idempotency-Key: retry-demo-1
 ```
 
-同一個 `Idempotency-Key` 重試時，server 必須回同一個 job，不重新產生 ID，也不再次 enqueue worker task。這個行為由 `TestIdempotencyKeyContract`、`TestCreateJobIdempotencyKeyContract` 與 `node scripts/check-idempotency-key-contract.mjs` 固定；Postgres mode 由 `jobs.idempotency_key` 與 `idx_jobs_idempotency_key` unique index 保護。
+第一個未命中既有 key 的有效請求會先提交 job，再嘗試排入 worker queue。有效請求若以同一個 `Idempotency-Key` 命中既有 job，回傳原 ID 與當前狀態，不新增資料列，也不重新排隊。Postgres mode 使用 `jobs.idempotency_key` 的 `idx_jobs_idempotency_key` unique index 保護 key 唯一性。
 
-建立 job 並排入 worker queue。
+| 情境 | HTTP 與 job 狀態 | 是否再入列 |
+| --- | --- | --- |
+| 新 job 成功入列 | `202 Accepted`，新 job；回應為 `pending` | 是，首次入列 |
+| 新 job 入列時佇列已滿 | `503 queue_full`；若失敗狀態成功寫回，原 job 為 `failed` | 否，這次入列被拒絕 |
+| 同一 key 重送且命中前一列的 job | `202 Accepted`，原 ID 與當前狀態；若已成功寫回，仍為 `failed` | 否，即使佇列已恢復 |
+
+重送時先讀取回應的 `id` 與 `status`，必要時用 `GET /jobs/{id}` 確認；不要僅憑 `202` 判定任務已重新排隊或執行成功。若失敗狀態未能寫回，資料列可能仍顯示 `pending`，也不能據此確認已入列。[RFC 9110 §15.3.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.3) 說明 `202` 不保證處理完成；同 key 不重新入列是此專案的行為。
+
+相關測試：`TestIdempotencyKeyContract`、`TestIdempotencyKeyContractQueueFullReplay`、`TestCreateJobIdempotencyKeyContract`。靜態 gate：`node scripts/check-idempotency-key-contract.mjs`。
 
 ### Request
 
