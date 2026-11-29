@@ -36,21 +36,39 @@ for job := range jobs {
 
 ## select
 
+等待一筆工作或取消。關閉且排空的通道也能立即接收，但會回傳元素零值和 `ok == false`；如果不檢查 `ok`，就可能把假的 `0` 當工作處理。
+
 ```go
-select {
-case job := <-jobs:
-	handle(job)
-case <-ctx.Done():
-	return ctx.Err()
+// 本片段需匯入 context 和 errors。
+var errJobsClosed = errors.New("jobs channel closed")
+
+func handleNext(ctx context.Context, jobs <-chan int, handle func(int)) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case job, ok := <-jobs:
+		if !ok {
+			return errJobsClosed
+		}
+		handle(job)
+		return nil
+	}
 }
 ```
 
 ```mermaid
 flowchart TD
-  A["select"] --> B["job channel ready"]
-  A --> C["context canceled"]
-  A --> D["timer fired"]
+  A["select 等待"] -->|取消| B["取消錯誤"]
+  A -->|接收| C{"ok？"}
+  C -->|是| D["處理"]
+  C -->|否| E["已關閉"]
 ```
+
+- `ok == true`：收到傳送端送出的值，包含合法的 `0`，也包含關閉後尚未排空的資料。
+- `ok == false`：通道已關閉且排空，不呼叫 `handle`。
+- 工作和取消同時就緒時，`select` 不會優先處理寫在前面的分支。這段程式未承諾取消優先，也不會自動中斷已開始的 `handle`。
+
+參考：[Go 規格：select](https://go.dev/ref/spec#Select_statements) 與 [通道接收](https://go.dev/ref/spec#Receive_operator)。
 
 ## sync primitives
 
@@ -242,22 +260,27 @@ flowchart TD
 ### Fan-out / Fan-in
 
 ```mermaid
-flowchart LR
-  SRC["source"] --> W1["worker 1"]
-  SRC --> W2["worker 2"]
-  SRC --> W3["worker 3"]
-  W1 --> MERGE["merge"]
+flowchart TD
+  SRC["輸入"] --> W1["W1"]
+  SRC --> W2["W2"]
+  SRC --> W3["W3"]
+  W1 --> MERGE["合併"]
   W2 --> MERGE
   W3 --> MERGE
-  MERGE --> OUT["output"]
+  MERGE --> OUT["輸出"]
 ```
 
 ```go
-// Fan-out：多個 goroutine 從同一個 channel 讀取
+// Fan-out：沿用前面 Worker pool 小節的 worker；workers 須大於 0。
 func fanOut(in <-chan int, workers int) []<-chan int {
 	outs := make([]<-chan int, workers)
 	for i := 0; i < workers; i++ {
-		outs[i] = worker(in)
+		out := make(chan int)
+		outs[i] = out
+		go func(id int, out chan<- int) {
+			defer close(out)
+			worker(id, in, out)
+		}(i, out)
 	}
 	return outs
 }
@@ -282,6 +305,12 @@ func fanIn(channels ...<-chan int) <-chan int {
 	return out
 }
 ```
+
+圖中 W1 至 W3 是三個 worker。上例每個 worker 讀取同一個輸入，但各自寫入、關閉自己的輸出。用 `fanIn(fanOut(in, 3)...)` 同時合併並讀取三路輸出；哪個 worker 先完成不保證，因此不能依賴合併後的跨通道順序。
+
+這裡的 `fanIn` 是**必須讀到輸出關閉**的最小版本：呼叫端要持續讀取 `out`，所有上游則要在送完後關閉各自的輸入。若呼叫端只取一筆就離開，仍有資料時，轉送 goroutine 會卡在 `out <- v`，等候它的關閉 goroutine 也無法完成。
+
+如果需求允許提早停止，請改用 [Go 官方的可取消 pipeline](https://go.dev/blog/pipelines#explicit-cancellation)。使用同一個取消訊號，讓可能等待輸入或輸出的每一層都能退出，再由唯一的關閉者等轉送者結束後關閉 `out`。不要用固定緩衝大小掩蓋未讀完的資料，也不要由消費者關閉 `out`。
 
 ### Pipeline
 
@@ -318,7 +347,7 @@ for v := range square(generate(1, 2, 3)) {
 
 ### Done Channel Pattern
 
-用關閉 channel 廣播取消信號：
+用關閉 channel 廣播取消信號。接收端仍要檢查工作通道的 `ok`，不能把關閉後讀到的零值當成新工作：
 
 ```go
 done := make(chan struct{})
@@ -332,10 +361,15 @@ go func() {
 select {
 case <-done:
 	return
-case result := <-work:
+case result, ok := <-work:
+	if !ok {
+		return // work 已關閉且排空
+	}
 	process(result)
 }
 ```
+
+只有擁有 `done` 的一方負責關閉它一次；監聽者只接收。工作已就緒時，取消不保證先被選中。
 
 ### Semaphore（限制併發數）
 
