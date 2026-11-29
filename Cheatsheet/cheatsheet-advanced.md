@@ -882,7 +882,7 @@ f := rand.Float64()
 
 | 功能 | 版本 | 用途 |
 |---|---:|---|
-| container-aware `GOMAXPROCS` | Go 1.25+ | Linux container 內預設會考慮 cgroup CPU limit，避免過度排程 |
+| container-aware `GOMAXPROCS` | Go 1.25+ | Linux 啟用時會考慮 cgroup CPU quota；主模組宣告 `go 1.24` 以下預設停用容器感知與自動更新，光換新工具鏈不會啟用。見[併發章節](../chapters/06-concurrency.md#go-125-的-container-aware-gomaxprocs)。 |
 | `testing/synctest` | Go 1.25+ | 用虛擬時間測併發與 timeout，減少 `time.Sleep` flaky test |
 | `go fix` modernizers | Go 1.26+ | 用官方 analyzer 套用現代化 idiom 與標準庫 API 遷移 |
 | Green Tea GC | Go 1.26+ | 預設 GC，改善小物件標記與掃描 locality |

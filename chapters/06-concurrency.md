@@ -246,7 +246,7 @@ flowchart TD
 |---|---|---|
 | **G** | Goroutine | 使用者的併發單位，初始 stack 僅 2-8 KB |
 | **M** | Machine | 對應 OS thread，執行 goroutine 的實體 |
-| **P** | Processor | 邏輯處理器，數量 = `GOMAXPROCS`（Go 1.25+ 在 Linux 容器內會考慮 cgroup CPU limit） |
+| **P** | Processor | 邏輯處理器，數量 = `GOMAXPROCS`；Linux 的容器感知規則見下方小節 |
 
 | 關鍵行為 | 說明 |
 |---|---|
@@ -423,17 +423,28 @@ if err := g.Wait(); err != nil {
 | Channel vs Mutex 怎麼選？ | 傳遞資料所有權 → channel；保護共享狀態 → mutex |
 | Goroutine stack 多大？ | 初始 2-8 KB，自動增長到 GB 級。但大量 goroutine 仍需注意記憶體 |
 | Buffered channel 容量多少？ | 不確定就用 unbuffered；有明確批次大小才用 buffered |
-| `GOMAXPROCS` 要設嗎？ | 通常不需要。Go 1.25+ 會在 Linux 容器內依 cgroup CPU limit 調整預設值；舊版或特殊平台才考慮 `automaxprocs` / 明確設定 |
+| `GOMAXPROCS` 要設嗎？ | 先確認執行檔的相容預設與實際值；不要單看編譯器版本。若已啟用容器感知，通常先觀察再調整 |
 
 ### Go 1.25+ 的 container-aware `GOMAXPROCS`
 
-舊觀念常說 `GOMAXPROCS` 預設等於機器邏輯 CPU 數；這在容器環境容易高估可用 CPU。Go 1.25 起，Linux 上的 runtime 會參考 cgroup CPU bandwidth limit，讓 Kubernetes / Docker 裡的服務比較不容易因為 CPU limit 與 goroutine 排程不匹配而產生延遲尖峰。
+Go 1.25 導入容器感知的 `GOMAXPROCS`。在 Linux 啟用時，runtime 會綜合邏輯 CPU 數、CPU affinity 和 cgroup CPU quota。這裡用的是 **CPU limit（quota）**，不是 Kubernetes 的 CPU request；`GOMAXPROCS` 也不是程序內所有 OS 執行緒的數量上限。
 
-| 情境 | 建議 |
+| 情境 | 行為與建議 |
 |---|---|
-| 新版 Go、Linux container | 先相信 runtime 預設，觀察 latency、CPU throttling、runtime metrics |
-| 舊版 Go 或非標準容器 | 可評估 `automaxprocs` 或手動設定 `GOMAXPROCS` |
-| 已手動設定 `GOMAXPROCS` | runtime 不會覆蓋你的設定，需自行負責容量與壓測 |
+| 工具鏈支援，主模組宣告 `go 1.25` 以上 | 未覆寫時，採用容器感知預設並定期重算。仍應在同一個工作負載量測 `runtime.GOMAXPROCS(0)`、延遲和 CPU throttling。 |
+| 同一工具鏈，主模組仍宣告 `go 1.24` 或更早 | 相容預設為 `containermaxprocs=0`、`updatemaxprocs=0`。單純換新版編譯器重編，不會自動啟用這兩項行為。 |
+| 已用環境變數或 `runtime.GOMAXPROCS(n)` 明確指定正值 | 手動值會停用自動更新。Go 1.25+ 可用 `runtime.SetDefaultGOMAXPROCS()` 回到 runtime 預設規則；`GODEBUG` 的開關仍適用。 |
+
+本庫根目錄與 `production-api-worker` 的 `go.mod` 都宣告 `go 1.22`；`examples/go127` 則宣告 `go 1.27.0`。不要把後者的預設套到前兩個專案，也不必為了驗證行為就先改 Dockerfile 或升版。
+
+可從本庫根目錄檢查教學執行檔的編譯期預設，再到實際部署環境核對環境覆寫、CPU quota 與執行時設定：
+
+```bash
+go list -f '{{.DefaultGODEBUG}}' ./examples
+(cd production-api-worker && go list -f '{{.DefaultGODEBUG}}' ./cmd/api-worker)
+```
+
+這兩條指令只顯示編譯期相容設定，不會量到容器 CPU quota。參考 [Go runtime：GOMAXPROCS](https://pkg.go.dev/runtime#GOMAXPROCS) 和 [GODEBUG 相容規則](https://go.dev/doc/godebug)。
 
 ## Goroutine Leak 偵測
 
