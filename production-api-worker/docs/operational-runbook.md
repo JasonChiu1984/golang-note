@@ -191,6 +191,12 @@ docker compose logs --no-color
 docker compose down -v
 ```
 
+### 部署前驗證停機時間預算
+
+- **應用程式內部**：收到 SIGTERM 後先切換 readiness，再開始 `HTTP_SHUTDOWN_TIMEOUT`（預設 5 秒）。HTTP 階段結束後，另起 `QUEUE_DRAIN_TIMEOUT`（預設 10 秒）。排空超時會取消 worker context，然後以 `context.Background()` 再等待 worker 結束。這是合作式取消，不會強制中止 processor；15 秒不是程序退出上限。
+- **平台外部**：本庫 Compose 的 `api` 未設定 `stop_grace_period`。[Docker Compose 預設等 10 秒](https://docs.docker.com/reference/compose-file/container-spec/#stop_grace_period)，屆時若仍未退出就會送出 SIGKILL。HTTP 階段若用掉 4 秒，另有一筆工作在停機後第 12 秒完成，即使它還在應用程式的排空預算內，也可能先被平台中止。這段是時序示例，不是部署量測。
+- **驗收**：先在隔離環境記下有效的停止期限和可能的命令列覆寫。安排一筆既有 HTTP 請求接近逾時、再留一筆已接受工作，記錄 SIGTERM、HTTP 結束、工作提交完成、取消後清理、程序退出與退出原因的時間；用工作 ID 比對已接受與已完成的工作，不能只看 readiness。依可驗證的最長清理及遙測匯出時間留餘裕；若仍無法給出清理上限，單靠延長平台期限不能保證正常退出。
+
 ### Incident diagnostics：需要 CPU / heap / goroutine 證據
 
 1. 先確認 metrics 已指出異常範圍，例如 CPU 飆高、worker latency 上升或 goroutine 疑似累積。

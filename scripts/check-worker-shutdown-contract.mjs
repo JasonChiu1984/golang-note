@@ -6,6 +6,7 @@ const files = {
   tests: "production-api-worker/internal/worker/queue_test.go",
   readme: "README.md",
   productionReadme: "production-api-worker/README.md",
+  operationalRunbook: "production-api-worker/docs/operational-runbook.md",
   apiContract: "production-api-worker/docs/api-contract.md",
   openapi: "production-api-worker/api/openapi.yaml",
   chapter07: "chapters/07-large-project-concurrent-crawler.md",
@@ -67,6 +68,20 @@ requireTerms(files.productionReadme, [
   "TestConcurrentEnqueueAndShutdownDoesNotPanic",
   "node scripts/check-worker-shutdown-contract.mjs",
   "58 個 root contract checker",
+]);
+
+requireTerms(files.productionReadme, [
+  "HTTP 階段結束後才開始獨立計時",
+  "不是程序退出上限",
+  "processor 必須配合取消並返回",
+]);
+
+requireTerms(files.operationalRunbook, [
+  "部署前驗證停機時間預算",
+  "不是程序退出上限",
+  "stop_grace_period",
+  "SIGKILL",
+  "用工作 ID 比對已接受與已完成的工作",
 ]);
 
 requireTerms(files.apiContract, [

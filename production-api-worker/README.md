@@ -540,7 +540,7 @@ curl -X POST http://localhost:8080/jobs \
 | `HTTP_WRITE_TIMEOUT` | `10s` | 正數 duration | 限制 response 寫出時間 |
 | `HTTP_IDLE_TIMEOUT` | `60s` | 正數 duration | 限制 keep-alive idle connection 佔用時間 |
 | `HTTP_SHUTDOWN_TIMEOUT` | `5s` | 正數 duration | 收到 shutdown signal 後等待 HTTP server 停止的時間 |
-| `QUEUE_DRAIN_TIMEOUT` | `10s` | 正數 duration | 收到 shutdown signal 後等待 worker queue drain 的時間 |
+| `QUEUE_DRAIN_TIMEOUT` | `10s` | 正數 duration | HTTP shutdown 階段結束後，等待 worker queue drain 的時間 |
 | `ENABLE_PPROF` | `false` | boolean；`true` 時必須同時有 `PPROF_TOKEN` 或 `API_KEY` | 短期啟用 `/debug/pprof/` diagnostics endpoint |
 | `PPROF_TOKEN` | 空字串 | trim；空值時可沿用 `API_KEY`，但 `ENABLE_PPROF=true` 不可兩者皆空 | 保護 `/debug/pprof/` |
 | `RATE_LIMIT_REQUESTS_PER_MINUTE` | `120` | 正整數 | 每個 client IP 每分鐘可呼叫業務 endpoint 的次數 |
@@ -752,9 +752,11 @@ Production shutdown 不是單純收到 signal 就結束 process。`api-worker` �
 | Ready | `/livez=200`、`/readyz=200`，可接受 API request |
 | Signal | SIGINT/SIGTERM 皆需進入同一套 draining 流程 |
 | Draining | `/livez=200`、`/readyz=503`，外部 load balancer 應停止導流 |
-| HTTP shutdown | `http.Server.Shutdown` 最多等待 5 秒讓既有 request 完成 |
-| Queue drain | `Queue.ShutdownContext` 最多等待 10 秒處理已排入工作 |
-| Forced cancel | drain 超時才取消 worker context，避免 shutdown 無限卡住 |
+| HTTP shutdown | `http.Server.Shutdown` 預設最多等待 5 秒；若先完成，下階段會提早開始 |
+| Queue drain | HTTP 階段結束後才開始獨立計時；`Queue.ShutdownContext` 預設等待 10 秒 |
+| drain 超時後 | 取消 worker context，再用 `context.Background()` 等 worker 結束；processor 必須配合取消並返回 |
+
+兩段正常等待預算合計 15 秒，不是程序退出上限。排空超時後的等待沒有獨立 deadline；容器的外部停止期限也不會跟著應用程式延長。部署前請參照[停機時間預算](docs/operational-runbook.md#部署前驗證停機時間預算)。
 
 ### Readiness Lifecycle Contract
 
