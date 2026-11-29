@@ -263,7 +263,7 @@
     .hidden { display: none !important; }
     @media (max-width: 980px) {
       .hero-inner, .grid-2, .grid-3, .grid-4, .syntax-grid, .case-grid, .topic-grid, .review-grid, .walk-grid, .scenario-grid, .index-grid {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
     @media (max-width: 640px) {
@@ -279,6 +279,19 @@
         padding: 9px 12px;
       }
     }
+    @media (max-width: 640px) {
+      .syntax-grid, .case-grid, .topic-grid, .review-grid, .walk-grid, .scenario-grid, .index-grid, .grid-2, .grid-3, .grid-4 { grid-template-columns: minmax(0, 1fr); }
+    .syntax-card td { overflow-wrap: anywhere; }
+    .syntax-card pre, .case-card pre { max-width: 100%; }
+    }
+    @media (max-width: 980px) {
+      main { overflow-wrap: anywhere; }
+      .search-panel { grid-template-columns: minmax(0, 1fr); }
+      .search-input { min-width: 0; width: 100%; }
+      .filter-row .btn { white-space: normal; overflow-wrap: anywhere; }
+      th, td { overflow-wrap: anywhere; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   </style>
 </head>
 <body id="top">
@@ -1618,7 +1631,7 @@ docker compose down -v</code></pre>
       ["Trace shutdown contract", "Observability", "node scripts/check-trace-shutdown-contract.mjs\ncd production-api-worker && make trace-shutdown-check", ["3s deadline", "provider shutdown", "api-worker exit hook", "CI gate"], "trace provider shutdown 必須有 bounded context，避免 exporter flush 在 process exit 或測試清理時無限等待。"],
       ["Readiness lifecycle contract", "Lifecycle", "node scripts/check-readiness-contract.mjs\ncd production-api-worker && make readiness-check", ["/livez=200", "/readyz=200", "draining 503", "public probes"], "deployment health probe 要和 graceful shutdown 對齊，ready/draining 狀態不應只停在章節描述或 compose smoke。"],
       ["Request decoding contract", "API", "node scripts/check-request-decoding-contract.mjs\ncd production-api-worker && make request-decoding-check", ["DisallowUnknownFields", "single JSON value", "400 invalid_input", "CI gate"], "POST /jobs 只接受明確 schema，malformed JSON、unknown field、trailing JSON 與空白 name 都被固定成 client error。"],
-      ["Idempotency key contract", "API", "node scripts/check-idempotency-key-contract.mjs\ncd production-api-worker && make idempotency-key-check", ["Idempotency-Key", "same job on retry", "no duplicate enqueue", "migration index"], "POST /jobs 支援 retry-safe create；同一 key 重試回同一 job，memory/Postgres 與 CI gate 都要固定。"],
+      ["Idempotency key contract", "API", "node scripts/check-idempotency-key-contract.mjs\ncd production-api-worker && make idempotency-key-check", ["Idempotency-Key", "committed job replay", "PostgreSQL 併發首送", "migration index"], "同 key 查到已提交 job 才回原任務、不重新排隊。PostgreSQL 唯一索引防止重複資料列，不保證併發首送都成功；memory 測試不涵蓋此情境。"],
       ["API latency metrics contract", "Observability", "node scripts/check-api-latency-metrics-contract.mjs\ncd production-api-worker && make api-latency-metrics-check", ["api_request_duration_seconds", "route label", "method label", "status label"], "HTTP API latency 必須進入 Prometheus histogram，讓 SLO、alert 與 incident review 不只依賴 log 或 trace。"],
       ["Service transaction boundary contract", "Service", "node scripts/check-service-transaction-boundary-contract.mjs\ncd production-api-worker && make service-transaction-boundary-check", ["LevelReadCommitted", "commit then enqueue", "queue-full failed", "CI gate"], "CreateJob 的 transaction、enqueue 與 failure 回寫是 service 邊界，不應在重構後漂移成不可追蹤狀態。"],
       ["Panic recovery contract", "API", "node scripts/check-panic-recovery-contract.mjs\ncd production-api-worker && make panic-recovery-check", ["recoverMiddleware", "500 internal_error", "X-Request-ID", "CI gate"], "handler panic 仍要回穩定 JSON error envelope，並保留 request id 供 incident review 對照。"],

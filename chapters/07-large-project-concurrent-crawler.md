@@ -391,7 +391,7 @@ go test ./internal/api -run 'Test.*Contract' -count=1
 | 成功建立 job | `202 Accepted`、`Content-Type: application/json`、`id/name/payload/status` |
 | 不合法 request | malformed JSON、unknown field、trailing JSON、空白 name 都回 `400 Bad Request`、`error.code=invalid_input` |
 | Request decoding contract | `TestRequestDecodingContract` 與 `node scripts/check-request-decoding-contract.mjs` 固定 strict decoder、OpenAPI、README、章節與 CI 入口 |
-| Idempotency key contract | `Idempotency-Key` header、memory/Postgres lookup、migration unique index、`TestIdempotencyKeyContract` 與 `node scripts/check-idempotency-key-contract.mjs` 固定 retry-safe create |
+| Idempotency key contract | `Idempotency-Key` header、memory/Postgres lookup、migration unique index、`TestIdempotencyKeyContract` 與 `node scripts/check-idempotency-key-contract.mjs` 檢查已提交 job 的重送；PostgreSQL 唯一索引不等於併發首送都成功 |
 | API latency metrics contract | `api_request_duration_seconds` histogram、route / method / status labels、`TestAPILatencyMetricsContract` 與 `node scripts/check-api-latency-metrics-contract.mjs` 固定 API latency SLI |
 | Service transaction boundary contract | `sql.TxOptions{Isolation: sql.LevelReadCommitted}`、commit 後 enqueue、queue-full failed 回寫、`TestServiceTransactionBoundaryContract` 與 `node scripts/check-service-transaction-boundary-contract.mjs` 固定 service / queue 邊界 |
 | Trace shutdown contract | `Observability.Shutdown`、3 秒 bounded context、`TestTraceShutdownContract` 與 `node scripts/check-trace-shutdown-contract.mjs` 固定 trace provider shutdown |

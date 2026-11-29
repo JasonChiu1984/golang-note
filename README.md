@@ -65,7 +65,7 @@
 | OpenAPI contract | `production-api-worker/api/openapi.yaml` 需同步 `docs/api-contract.md` 與 Go contract tests，並由 `node scripts/check-openapi-contract.mjs` 固定 endpoint、schema、error code、auth 邊界與 API contract scope coverage |
 | Readiness lifecycle contract | `/livez` 必須公開回 `200`；`/readyz` 在 ready 時回 `200`、draining 時回 `503`，並由 `TestReadinessContract` 和 `node scripts/check-readiness-contract.mjs` 固定 |
 | Request decoding contract | `POST /jobs` 只接受單一 JSON object；malformed JSON、unknown field、trailing JSON value 與空白 `name` 都必須回 `400 invalid_input`，並由 `TestRequestDecodingContract` 和 `node scripts/check-request-decoding-contract.mjs` 固定 |
-| Idempotency key contract | `POST /jobs` 可使用 `Idempotency-Key` header；同一 key 的 client retry 必須回同一個 job 且不重複 enqueue，並由 `TestIdempotencyKeyContract` 和 `node scripts/check-idempotency-key-contract.mjs` 固定 |
+| Idempotency key contract | `POST /jobs` 可使用 `Idempotency-Key` header；查到已提交的同 key job 時回原任務且不重複 enqueue。PostgreSQL 唯一索引不保證併發首送都成功；已提交後的重送由 `TestIdempotencyKeyContract` 和 `node scripts/check-idempotency-key-contract.mjs` 固定 |
 | API latency metrics contract | HTTP request latency 必須以 `api_request_duration_seconds` histogram 依 `route`、`method`、`status` 標籤輸出，並由 `TestAPILatencyMetricsContract` 和 `node scripts/check-api-latency-metrics-contract.mjs` 固定 |
 | Service transaction boundary contract | `CreateJob` 必須以 `sql.TxOptions{Isolation: sql.LevelReadCommitted}` 建立 job，commit 後才 enqueue；queue 滿載時需以 transaction 回寫 `failed`，並由 `TestServiceTransactionBoundaryContract` 和 `node scripts/check-service-transaction-boundary-contract.mjs` 固定 |
 | Panic recovery contract | handler panic 必須回 `500 internal_error` JSON、保留 `X-Request-ID`，並由 `TestPanicRecoveryContract` 和 `node scripts/check-panic-recovery-contract.mjs` 固定 |

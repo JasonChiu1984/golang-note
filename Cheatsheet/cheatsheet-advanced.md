@@ -461,7 +461,7 @@ Docker build contract：在 repo root 執行 `node scripts/check-docker-build-co
 
 Compose runtime env contract：在 repo root 執行 `node scripts/check-compose-runtime-env-contract.mjs`，或 `cd production-api-worker && make compose-runtime-env-check`，固定 `docker-compose.yml` runtime env、migration dependency、OTEL endpoint、`API_KEY`、`REQUEST_BODY_LIMIT_BYTES`、`TRUSTED_PROXY_CIDRS`、`CORS_ALLOWED_ORIGINS` 與 Prometheus `monitoring` profile。
 
-Idempotency key contract：在 repo root 執行 `node scripts/check-idempotency-key-contract.mjs`，固定 `POST /jobs` 的 `Idempotency-Key` retry-safe 行為、memory/Postgres repository lookup、migration unique index、OpenAPI、Makefile 與 CI 入口。
+Idempotency key contract：在 repo root 執行 `node scripts/check-idempotency-key-contract.mjs`，核對 `POST /jobs` 的 `Idempotency-Key`、已提交後重送、migration unique index、OpenAPI、Makefile 與 CI 入口。PostgreSQL 併發首送須獨立驗證，不能用 memory 測試代替。
 
 API latency metrics contract：在 repo root 執行 `node scripts/check-api-latency-metrics-contract.mjs`，固定 `api_request_duration_seconds` histogram、route / method / status labels、Go contract test、Makefile 與 CI 入口。
 

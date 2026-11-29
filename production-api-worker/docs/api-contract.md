@@ -15,7 +15,7 @@ API contract scope coverage 由 `node scripts/check-openapi-contract.mjs` 固定
 | 向後相容新增 | 可新增 response 欄位，但不得移除或改名既有欄位 |
 | Request decoding | `POST /jobs` 只接受單一 JSON object；malformed JSON、unknown field、trailing JSON value 與空白 `name` 都必須回 `400 invalid_input` |
 | Request decoding gate | `node scripts/check-request-decoding-contract.mjs` 必須固定 `DisallowUnknownFields`、單一 JSON value 檢查、`TestRequestDecodingContract`、OpenAPI、README、章節、Makefile 與 CI 入口 |
-| Idempotency key contract | `POST /jobs` 可帶 `Idempotency-Key`；同一 key 的重試必須回同一 job，且不得重複 enqueue |
+| Idempotency key contract | `POST /jobs` 可帶 `Idempotency-Key`；命中已提交的同一 key 時回原 job、不再入列；PostgreSQL 併發首次提交另有競爭限制 |
 | Idempotency key gate | `node scripts/check-idempotency-key-contract.mjs` 必須固定 header、validation、memory/Postgres repository、migration unique index、`TestIdempotencyKeyContract`、`TestCreateJobIdempotencyKeyContract`、OpenAPI、README、章節、Makefile 與 CI 入口 |
 | API latency metrics contract | `api_request_duration_seconds` 必須以 `route`、`method`、`status` labels 輸出 HTTP latency histogram |
 | API latency metrics gate | `node scripts/check-api-latency-metrics-contract.mjs` 必須固定 runtime histogram、metrics middleware、`TestAPILatencyMetricsContract`、README、章節、Makefile 與 CI 入口 |
@@ -182,6 +182,12 @@ Idempotency-Key: retry-demo-1
 | 同一 key 重送且命中前一列的 job | `202 Accepted`，原 ID 與當前狀態；若已成功寫回，仍為 `failed` | 否，即使佇列已恢復 |
 
 重送時先讀取回應的 `id` 與 `status`，必要時用 `GET /jobs/{id}` 確認；不要僅憑 `202` 判定任務已重新排隊或執行成功。若失敗狀態未能寫回，資料列可能仍顯示 `pending`，也不能據此確認已入列。[RFC 9110 §15.3.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.3) 說明 `202` 不保證處理完成；同 key 不重新入列是此專案的行為。
+
+#### PostgreSQL：唯一索引不等於併發重送必定成功
+
+已提交後再重送，和兩個同 key 請求同時第一次送達，是不同測試。範例在 `Read Committed` 交易中先查再新增：如果兩個交易都沒查到該 key，索引仍會阻止兩筆同 key 資料列同時提交。若其中一筆先提交，另一筆可能在新增時收到 `23505 unique_violation`。目前程式未把這種衝突轉成讀回既有 job；當錯誤傳到 HTTP handler，會回 `500 internal_error`。後續同 key 請求若查到已提交的 job，則走原本的重送路徑，不再入列。參考 PostgreSQL 16 的[交易隔離](https://www.postgresql.org/docs/16/transaction-iso.html#XACT-READ-COMMITTED)與[唯一性檢查](https://www.postgresql.org/docs/16/index-unique-checks.html)。
+
+Memory store 會將交易序列化，既有測試不能證明 PostgreSQL 的併發行為。離線注入 `23505` 驗證的是錯誤映射，不是真資料庫競爭。若要把「兩個併發請求都回同一個 job」列為驗收條件，須在隔離的 PostgreSQL 環境驗證兩個回應、提交列數與入列次數；不能只驗證唯一索引存在。
 
 相關測試：`TestIdempotencyKeyContract`、`TestIdempotencyKeyContractQueueFullReplay`、`TestCreateJobIdempotencyKeyContract`。靜態 gate：`node scripts/check-idempotency-key-contract.mjs`。
 

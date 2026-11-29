@@ -167,9 +167,9 @@ info:
     check-compose-runtime-env-contract.mjs.
     API latency metrics contract keeps api_request_duration_seconds, route,
     method, status labels, Go contract tests, Makefile, and CI static gate aligned.
-    Idempotency key contract keeps POST /jobs retry-safe through the
-    Idempotency-Key header, memory/Postgres repository lookup, migration unique
-    index, Go contract tests, Makefile, and CI static gate.
+    Idempotency key contract replays committed jobs found by key. The PostgreSQL
+    unique index protects row uniqueness, not both responses during concurrent
+    first submissions. Memory-mode contract tests do not cover that database race.
     Panic recovery keeps handler panics behind a stable 500 internal_error JSON
     response while preserving X-Request-ID for incident review.
 servers:
@@ -334,7 +334,10 @@ components:
         minLength: 1
         maxLength: 128
         pattern: "^\\S+$"
-      description: Optional idempotency key. Repeating POST /jobs with the same key returns the existing job and does not enqueue another worker task.
+      description: >-
+        Optional idempotency key. When the lookup finds a committed job for the
+        key, the API returns it without another enqueue. Concurrent first
+        submissions on PostgreSQL can encounter a uniqueness error instead.
   headers:
     RequestID:
       description: Request correlation id echoed by the server.

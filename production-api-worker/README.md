@@ -504,7 +504,7 @@ cd .. && node scripts/check-openapi-contract.mjs
 | Header | `Idempotency-Key`，選填 |
 | Key validation | 不可含空白，長度不可超過 128 bytes |
 | Memory mode | `MemoryStore` 在 transaction snapshot 內查找既有 key |
-| Postgres mode | `jobs.idempotency_key` 搭配 `idx_jobs_idempotency_key` unique index |
+| Postgres mode | `idx_jobs_idempotency_key` 阻止同 key 重複提交；併發首次送達時，不保證兩個請求都成功回原 job |
 | Duplicate retry | 回既有 job，worker queue 不重複 enqueue |
 | Static gate | `make idempotency-key-check` 或 `node scripts/check-idempotency-key-contract.mjs` |
 

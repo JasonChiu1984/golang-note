@@ -376,7 +376,7 @@ Compose runtime env contract 由 `node scripts/check-compose-runtime-env-contrac
 
 OTLP export governance contract gate 由 `node scripts/check-otel-export-governance-contract.mjs` 與 `cd production-api-worker && make otel-export-governance-check` 固定：local `debug exporter` 只供教學，正式 Tempo、Jaeger、OTLP backend 或雲端 APM 替換需保留 backend owner、sampling rate、retention window、sensitive attribute redaction 與 trace data owner，避免 trace pipeline 只驗證 endpoint 可連線卻沒有資料治理。
 
-Idempotency key contract 由 `node scripts/check-idempotency-key-contract.mjs` 固定：`POST /jobs` 可帶 `Idempotency-Key`，同一 key 的 retry 回同一 job，且不重複 enqueue。部署時這個 gate 同時鎖 memory mode、Postgres `idempotency_key` unique index、migration、OpenAPI、Makefile 與 GitHub Actions，避免 API gateway 或 client timeout retry 造成重複副作用。
+Idempotency key contract 由 `node scripts/check-idempotency-key-contract.mjs` 固定：`POST /jobs` 可帶 `Idempotency-Key`，查到已提交的同 key job 時回原 job，且不重複 enqueue。這個 gate 核對 memory mode、Postgres `idempotency_key` unique index、migration、OpenAPI、Makefile 與 GitHub Actions；它不驗證 PostgreSQL 併發首送的兩個回應。上線驗收須分開測已提交後重送與併發首送。
 
 API latency metrics contract 由 `node scripts/check-api-latency-metrics-contract.mjs` 固定：HTTP middleware 必須輸出 `api_request_duration_seconds` histogram，並用 `route`、`method`、`status` labels 與 `api_requests_total` 對齊，讓 Prometheus 可以直接看 API latency SLI。
 

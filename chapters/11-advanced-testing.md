@@ -237,7 +237,7 @@ func TestCreateJobContract(t *testing.T) {
 | Header | `Content-Type`、cache、request id 都可能是 client 依賴 |
 | Request correlation contract gate | `X-Request-ID` 需同時固定 response header、request context、structured log `request_id`、trace attribute `request.id` 與 `node scripts/check-request-correlation-contract.mjs` |
 | Request decoding contract gate | malformed JSON、unknown field、trailing JSON 與空白必填欄位都應固定為 `400 invalid_input`，並由 `node scripts/check-request-decoding-contract.mjs` 固定文件、OpenAPI、測試與 CI |
-| Idempotency key contract gate | `Idempotency-Key` retry 必須回同一 job 且不重複 enqueue，並由 `node scripts/check-idempotency-key-contract.mjs` 固定 memory/Postgres、migration、OpenAPI、測試與 CI |
+| Idempotency key contract gate | `Idempotency-Key` 命中已提交 job 才回原任務、不重複 enqueue；PostgreSQL 併發首送不在 memory 測試的驗證範圍。由 `node scripts/check-idempotency-key-contract.mjs` 固定 memory/Postgres、migration、OpenAPI、測試與 CI |
 | API latency metrics contract gate | `api_request_duration_seconds` 必須用 route / method / status labels 記錄 API latency，並由 `node scripts/check-api-latency-metrics-contract.mjs` 固定 runtime、測試與 CI |
 | Service transaction boundary contract | `CreateJob` 需固定 LevelReadCommitted transaction、commit 後 enqueue、queue-full failed 回寫，並由 `TestServiceTransactionBoundaryContract` 與 `node scripts/check-service-transaction-boundary-contract.mjs` 固定 |
 | Request body limit | oversized request body 應固定為 `413 payload_too_large`，避免大型 payload 進入 decoder / queue |
@@ -594,7 +594,7 @@ func TestSQLFilesReturnsSortedSQLFilesOnly(t *testing.T) {
 | API 合約測試 | `cd production-api-worker && go test ./internal/api -run 'Test.*Contract' -count=1` | 固定 status、JSON schema、錯誤 code 與 header |
 | Request decoding 合約 | `cd production-api-worker && go test ./internal/api -run 'TestRequestDecodingContract' -count=1` | 固定 malformed JSON、unknown field、trailing JSON 與空白 name 的 `400 invalid_input` |
 | Request decoding contract gate | `node scripts/check-request-decoding-contract.mjs` | 固定 strict decoder、Go test、OpenAPI、README、章節、Makefile 與 CI 入口 |
-| Idempotency key contract gate | `node scripts/check-idempotency-key-contract.mjs && cd production-api-worker && make idempotency-key-check` | 固定 `Idempotency-Key`、重試回同一 job、不重複 enqueue、migration unique index、OpenAPI、Makefile 與 CI 入口 |
+| Idempotency key contract gate | `node scripts/check-idempotency-key-contract.mjs && cd production-api-worker && make idempotency-key-check` | 核對 `Idempotency-Key`、已提交後重送、不重複 enqueue、migration unique index、OpenAPI、Makefile 與 CI 入口；PostgreSQL 併發首送需另測 |
 | API latency metrics contract gate | `node scripts/check-api-latency-metrics-contract.mjs && cd production-api-worker && make api-latency-metrics-check` | 固定 `api_request_duration_seconds`、route / method / status labels、Go contract test、Makefile 與 CI 入口 |
 | Service transaction boundary contract | `node scripts/check-service-transaction-boundary-contract.mjs && cd production-api-worker && make service-transaction-boundary-check` | 固定 LevelReadCommitted transaction、commit 後 enqueue、queue-full failed 回寫、Go contract test、Makefile 與 CI 入口 |
 | Trace shutdown contract | `node scripts/check-trace-shutdown-contract.mjs && cd production-api-worker && make trace-shutdown-check` | 固定 trace provider shutdown 3 秒 bounded context、api-worker exit hook、Go contract test、Makefile 與 CI 入口 |
