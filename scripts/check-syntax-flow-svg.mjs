@@ -65,7 +65,16 @@ const retryEdges = [
   "limit-hit->wait:失敗且未達上限",
   "wait->call:次數 +1",
 ];
+const rangeEdges = [
+  "enter->next:",
+  "next->process:有值（含零值）",
+  "process->next:再取下一筆",
+  "next->exit:集合取完／通道關閉且排空",
+  "next->wait:通道暫無值／nil",
+  "wait->next:非 nil 可接收或關閉",
+];
 let retryReference;
+let rangeReference;
 for (const file of targets) {
   const html = readFileSync(file, "utf8");
   for (const term of requiredTerms) {
@@ -102,6 +111,17 @@ for (const file of targets) {
     .map(([, from, to, label]) => `${from}->${to}:${label ?? ""}`);
   if (endpoints.join("|") !== retryEdges.join("|")) {
     fail(file, "retry edges must distinguish validation, success, exhausted attempts and backoff");
+  }
+
+  const rangeSource = html.match(/    const loopFlows = \{[\s\S]*?      range: \{\n([\s\S]*?)\n      \},/)?.[1];
+  if (!rangeSource || (rangeReference !== undefined && rangeReference !== rangeSource)) {
+    fail(file, "range desktop, compact and accessible text must match across mirrors");
+  }
+  rangeReference = rangeSource;
+  const rangeEndpoints = [...rangeSource.split("edges: [")[1].matchAll(/\["([^"]+)", "([^"]+)", "M[^"]+"(?:, "([^"]+)"[^\]]*)?\]/g)]
+    .map(([, from, to, label]) => `${from}->${to}:${label ?? ""}`);
+  if (rangeEndpoints.join("|") !== rangeEdges.join("|")) {
+    fail(file, "range must distinguish value, completion, and blocking");
   }
 
   if (html.includes("城市路線圖風格")) {

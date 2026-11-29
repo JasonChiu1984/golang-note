@@ -306,12 +306,6 @@
     }
     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
     .static-cards { display: none; }
-    #syntax-flow-title-range .range-compact { display: none; }
-    @media (max-width: 860px) {
-      #syntax-flow-title-range > svg { display: none; }
-      #syntax-flow-title-range .range-compact { display: block; overflow-wrap: anywhere; }
-      #syntax-flow-title-range details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-    }
     .example-loop-card .example-loop-compact { display: none; }
     @media (max-width: 860px) {
       .example-loop-card > svg { display: none; }
@@ -1231,9 +1225,9 @@ rg -n "&lt;svg|viewBox|keyword-cards|scenario-cards" \
       {
         key: "range",
         kind: "集合遍歷",
-        steps: ["選擇 slice、map 或接收通道", "取得下一筆", "有值時逐筆處理並迴圈", "來源耗盡就結束"],
+        steps: ["選擇 slice、map 或接收通道", "取得下一筆；通道可能阻塞", "收到值（含零值）就處理並繼續", "集合取完或通道關閉且排空才結束"],
         code: ["for i, job := range sliceJobs {", "    visit(i, job)", "}", "for key, job := range jobsByKey {", "    visitKey(key, job)", "}", "for job := range jobsCh {", "    take(job)", "}"].join("\n"),
-        check: "slice 依索引順序；map 順序不保證；接收通道只用一個變數，開啟但無值時等待，關閉後讀完才結束。Go 1.22 起 := 每輪建立新變數，= 仍重用預先宣告的變數。",
+        check: "slice 依索引順序；map 順序不保證。nil slice／map 不執行迴圈，nil 通道永遠阻塞。通道只用一個迭代變數，關閉後仍須讀完緩衝（含零值）。語言版本 Go 1.22 起，:= 每輪建立新變數；= 仍重用原變數。只升級工具鏈不會改變舊套件的語意。",
       },
       {
         key: "break",
@@ -1408,17 +1402,6 @@ rg -n "&lt;svg|viewBox|keyword-cards|scenario-cards" \
 	          ["decision", "Decision", "是否保留診斷?"],
 	          ["process", "Process", "回錯或記錄"],
 	          ["terminator", "End", "未知輸入可觀測"],
-	        ],
-	      },
-	      range: {
-	        flowTitle: "range：集合遍歷流程",
-	        branchLabels: { pass: "有", review: "耗盡" },
-	        nodes: [
-	          ["terminator", "Start", "接收集合"],
-	          ["io", "Input", "slice / map / chan"],
-	          ["decision", "Decision", "還有下一筆？"],
-	          ["process", "Process", "逐筆處理"],
-	          ["terminator", "End", "遍歷完成"],
 	        ],
 	      },
 	      goto: {
@@ -2038,6 +2021,32 @@ rg -n "&lt;svg|viewBox|keyword-cards|scenario-cards" \
           ["poll", "stopped", "M234 224 H200 V158 H274", "輪詢後再檢查", 191, 195],
         ],
       },
+      range: {
+        flowTitle: "range：取值、等待與結束",
+        description: "slice 或 map 取完即結束，包括 nil。通道只在關閉且排空時結束。讀到資料（包括已送入的零值）就處理並繼續。開啟但暫無資料時阻塞，等到可接收或關閉再續行；nil 通道永遠阻塞。",
+        compact: [
+          "1. 從來源取下一筆",
+          "來源可為 slice、map 或接收通道。",
+          "有值：處理一筆（零值也是資料），再取下一筆。",
+          "集合取完或通道關閉且排空：結束。nil slice／map 不執行迴圈。",
+          "開啟通道暫無值：等待可接收或關閉，不忙等。nil 通道永遠阻塞。",
+        ],
+        nodes: [
+          ["enter", "terminator", "Start", "取得來源", 100, 128, 126, 58],
+          ["next", "decision", "Decision", "取值結果？", 321, 128, 166, 90],
+          ["process", "process", "Process", "處理一筆", 549, 128, 128, 58],
+          ["exit", "terminator", "End", "結束迴圈", 143, 247, 168, 60],
+          ["wait", "process", "Wait", "nil 永遠阻塞", 321, 294, 150, 58],
+        ],
+        edges: [
+          ["enter", "next", "M165 128 H236"],
+          ["next", "process", "M406 128 H483", "有值（含零值）", 445, 117],
+          ["process", "next", "M549 97 V62 H321 V81", "再取下一筆", 434, 55],
+          ["next", "exit", "M289 158 H143 V215", "集合取完／通道關閉且排空", 216, 192],
+          ["next", "wait", "M321 175 V263", "通道暫無值／nil", 381, 227],
+          ["wait", "next", "M398 294 H488 V182 H358 V155", "非 nil 可接收或關閉", 431, 202],
+        ],
+      },
       continue: {
         flowTitle: "continue：跳過本輪或處理",
         description: "資料用完才結束。空名稱跳過本輪；有效資料先處理。兩條路都取下一筆。",
@@ -2096,7 +2105,7 @@ rg -n "&lt;svg|viewBox|keyword-cards|scenario-cards" \
       const reviewLines = Math.max(1, Math.ceil(Array.from(item.check).length / 14));
       const panelHeight = Math.max(116, 48 + (codeLines.length - 1) * 17 + 14,
                                    54 + (reviewLines - 1) * 16 + 14);
-      const panelsTop = item.key === "for" ? 391 : item.key === "chan" ? 342 : 284;
+      const panelsTop = item.key === "for" ? 391 : ["chan", "range"].includes(item.key) ? 342 : 284;
       const chartHeight = panelsTop + panelHeight + 30;
       const chartWidth = 652; // Keep the right terminator stroke inside viewBox.
 	      svg.setAttribute("viewBox", `0 0 ${chartWidth} ${chartHeight}`);
@@ -2157,17 +2166,7 @@ rg -n "&lt;svg|viewBox|keyword-cards|scenario-cards" \
         });
         card.appendChild(compact);
       }
-      if (item.key === "range") {
-        const compact = document.createElement("div");
-        compact.className = "compact-flow range-compact";
-        compact.innerHTML = '<ol><li class="flow-node"><strong>1. 取得來源</strong><span>slice、map 或接收通道。</span></li>' +
-          '<li class="compact-arrow" aria-hidden="true">↓</li>' +
-          '<li class="flow-node"><strong>2. 嘗試取得下一筆</strong><span>開啟但暫無資料的通道會等待，不視為耗盡。</span></li></ol>' +
-          '<div class="branches"><p class="branch"><strong>有：</strong>處理一筆，回到步驟 2。</p>' +
-          '<p class="branch related"><strong>耗盡：</strong>結束迴圈。</p></div>';
-        card.appendChild(compact);
-      }
-      if (loopFlow || item.key === "range" || codeLines.some(line => codePreview(line) !== line)) {
+      if (loopFlow || codeLines.some(line => codePreview(line) !== line)) {
         const details = document.createElement("details");
         const summary = document.createElement("summary");
         summary.textContent = "展開完整 Go 程式片段";
@@ -2176,7 +2175,7 @@ rg -n "&lt;svg|viewBox|keyword-cards|scenario-cards" \
         fullCode.textContent = item.code;
         pre.appendChild(fullCode);
         details.append(summary, pre);
-        if (loopFlow || item.key === "range") {
+        if (loopFlow) {
           const notes = document.createElement("p");
           notes.style.padding = "0 .8rem .5rem";
           notes.textContent = item.check;
