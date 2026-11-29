@@ -64,31 +64,46 @@ func TestIsPremium(t *testing.T) {
 * `gomock`：會讀取 Interface 並自動生成 mock 程式碼，嚴格檢查呼叫次數與參數。
 * `testify/mock`：不需要生成程式碼，透過 `m.On("GetUser", "123").Return(...)` 設定預期行為。
 
-## Fuzz Testing (模糊測試)
+## Fuzz Testing（模糊測試）
 
-Go 1.18 引入了原生的模糊測試。它會自動生成隨機的輸入資料，幫你找出隱藏的邊界條件（例如導致 panic 的特殊字元）。
+Go 1.18 起內建模糊測試。除了觀察有沒有 panic，也應明確斷言程式的契約。以下斷言「任意 `int64` 格式化成十進位字串後，以相同進位和位元寬度讀回，應得到原值且沒有錯誤」。這只驗證有效數值的往返性；外部輸入的空字串、非法字元、溢位仍需另外測試，不因此宣稱解析器已完整驗證。
+
+本庫已內建相同的 [可執行範例](../examples/fuzz_roundtrip_test.go)。以下可存為 `parse_test.go`，僅使用標準函式庫。
 
 ```go
-// 檔名：parse_test.go
-// 函式名稱必須以 Fuzz 開頭，參數是 *testing.F
-func FuzzParseInt(f *testing.F) {
-	// 1. 提供 Seed corpus (基準測資)
-	f.Add("123")
-	f.Add("-42")
+package main
 
-	// 2. 定義 Fuzz target (第二個參數開始是隨機產生的輸入)
-	f.Fuzz(func(t *testing.T, randomStr string) {
-		// 執行你的邏輯
-		_, err := ParseInt(randomStr)
+import (
+	"math"
+	"strconv"
+	"testing"
+)
 
-		// Fuzzing 的重點不是判斷對錯，而是確保程式「不會 crash (panic)」
-		// err != nil 是正常的，但如果你的 parse 邏輯寫不好導致 panic，
-		// Fuzzing 引擎就會抓出來並將該筆資料存入 testdata。
+func FuzzParseIntRoundTrip(f *testing.F) {
+	for _, seed := range []int64{0, -42, math.MinInt64, math.MaxInt64} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, want int64) {
+		text := strconv.FormatInt(want, 10)
+		got, err := strconv.ParseInt(text, 10, 64)
+		if err != nil || got != want {
+			t.Fatalf("round trip(%d): got %d, err %v", want, got, err)
+		}
 	})
 }
 ```
 
-執行指令：`go test -fuzz=Fuzz` (會無限執行直到出錯或手動停止)。
+從本庫根目錄執行：
+
+```bash
+# 先跑種子和已保留的失敗案例，不產生新測資
+go test -run '^FuzzParseIntRoundTrip$' ./examples
+
+# 選定單一 fuzz target，最多模糊測試 5 秒
+go test -run '^$' -fuzz '^FuzzParseIntRoundTrip$' -fuzztime 5s ./examples
+```
+
+若把程式碼另存為獨立檔，在兩條指令中將 `./examples` 改成 `parse_test.go`。沒有 `-fuzztime` 時，模糊測試預設持續執行，仍可能因失敗、中斷或整體測試逾時而結束。若引擎找到失敗輸入，保留 `testdata/fuzz/FuzzParseIntRoundTrip/` 的重現案例，讓後續的一般 `go test` 也能跑到。參考 [Go Fuzzing](https://go.dev/doc/security/fuzz/) 與 [go test 旗標](https://pkg.go.dev/cmd/go#hdr-Testing_flags)。
 
 ## Integration Test (整合測試)
 
