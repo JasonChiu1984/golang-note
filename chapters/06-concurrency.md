@@ -134,19 +134,25 @@ req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 
 ### Context Tree (取消的傳遞)
 
-Context 是樹狀結構。當父節點被取消，一般衍生子 context 都會收到取消，`WithoutCancel` 則刻意切斷傳遞。這對於微服務的連鎖請求取消非常重要。
+箭頭由父層指向衍生的子層。父層取消會往下傳，子層取消不會往上傳。即使 `WithValue` 本身不回傳取消函式，也會沿用父層的取消訊號。
 
 ```mermaid
 flowchart TD
-  A["context.Background()"] --> B["WithTimeout (A)"]
-  A --> C["WithValue (B)"]
-  B --> D["WithCancel (C)"]
-  B --> E["WithDeadline (D)"]
+  A["A：Background()"] --> B["B：WithTimeout(A)"]
+  B --> C["C：WithValue(B)"]
+  C --> D["D：WithCancel(C)"]
+  D --> E["E：WithDeadline(D)"]
   style B stroke:#f66,stroke-width:2px
   style D stroke:#f66,stroke-width:2px
   style E stroke:#f66,stroke-width:2px
 ```
-*圖解：當 B timeout 時，其子節點 D 和 E 也會自動收到取消信號，但 A 和 C 不受影響。*
+
+- **B 逾時**：C、D、E 都沿父子關係收到取消，A 不受影響。
+- **先手動取消 D**：只有 D 與其子層 E 取消，A、B、C 不受影響。
+- **E 要求較晚的期限**：不能延長 B 的期限；若 E 要求較早的期限，E 可以先逾時。
+- **例外是 `WithoutCancel`**：保留父層的值，但不繼承期限或取消訊號；有需要時重新設定逾時。
+
+參考：[Go 標準庫 `context` 的取消、期限與值](https://pkg.go.dev/context)。
 
 ### Context 的四大核心 API (Go 1.7+)
 
