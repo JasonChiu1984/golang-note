@@ -344,10 +344,18 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	reqTimeout, err := durationEnv("REQUEST_TIMEOUT", 2*time.Second)
+	if err != nil {
+		return Config{}, err
+	}
+	shutdownTimeout, err := durationEnv("SHUTDOWN_TIMEOUT", 10*time.Second)
+	if err != nil {
+		return Config{}, err
+	}
 	return Config{
 		Port:            port,
-		RequestTimeout:  durationEnv("REQUEST_TIMEOUT", 2*time.Second),
-		ShutdownTimeout: durationEnv("SHUTDOWN_TIMEOUT", 10*time.Second),
+		RequestTimeout:  reqTimeout,
+		ShutdownTimeout: shutdownTimeout,
 	}, nil
 }
 
@@ -363,16 +371,16 @@ func intEnv(key string, fallback int) (int, error) {
 	return value, nil
 }
 
-func durationEnv(key string, fallback time.Duration) time.Duration {
+func durationEnv(key string, fallback time.Duration) (time.Duration, error) {
 	raw := os.Getenv(key)
 	if raw == "" {
-		return fallback
+		return fallback, nil
 	}
 	value, err := time.ParseDuration(raw)
 	if err != nil || value <= 0 {
-		return fallback
+		return 0, fmt.Errorf("%s must be a positive Go duration (e.g. 2s): %q", key, raw)
 	}
-	return value
+	return value, nil
 }</code></pre>
 
       <div class="code-title"><span>internal/service/score.go</span><button class="copy-btn" data-copy="service-go">複製</button></div>
@@ -402,17 +410,22 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"example.com/go-microservice/internal/service"
 )
 
+const maxScoreBodyBytes = 1 &lt;&lt; 20 // 1 MiB
+
 type Handler struct {
 	score   service.ScoreService
 	timeout time.Duration
 	logger  *slog.Logger
+	ready   *atomic.Bool
 }
 
 type ScoreRequest struct {
@@ -428,8 +441,8 @@ type ErrorResponse struct {
 	Message string `json:"message"`
 }
 
-func New(timeout time.Duration, logger *slog.Logger) http.Handler {
-	h := Handler{score: service.ScoreService{}, timeout: timeout, logger: logger}
+func New(timeout time.Duration, logger *slog.Logger, ready *atomic.Bool) http.Handler {
+	h := Handler{score: service.ScoreService{}, timeout: timeout, logger: logger, ready: ready}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /livez", h.livez)
 	mux.HandleFunc("GET /readyz", h.readyz)
@@ -442,6 +455,10 @@ func (h Handler) livez(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h Handler) readyz(w http.ResponseWriter, r *http.Request) {
+	if h.ready != nil && !h.ready.Load() {
+		writeError(w, http.StatusServiceUnavailable, "draining", "server is draining")
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -449,11 +466,25 @@ func (h Handler) scoreRoute(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), h.timeout)
 	defer cancel()
 
+	r.Body = http.MaxBytesReader(w, r.Body, maxScoreBodyBytes)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+
 	var input ScoreRequest
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+	if err := dec.Decode(&amp;input); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &amp;maxErr) {
+			writeError(w, http.StatusRequestEntityTooLarge, "body_too_large", "request body exceeds 1 MiB limit")
+			return
+		}
 		writeError(w, http.StatusBadRequest, "invalid_json", "request body must be valid JSON")
 		return
 	}
+	if err := dec.Decode(&amp;struct{}{}); !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusBadRequest, "trailing_data", "request body must contain a single JSON object")
+		return
+	}
+
 	score, err := h.score.Score(ctx, input.Values)
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		writeError(w, http.StatusGatewayTimeout, "request_timeout", "request timed out")
@@ -488,6 +519,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 
 	"example.com/go-microservice/internal/api"
@@ -500,9 +532,12 @@ func main() {
 		log.Fatal(err)
 	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	server := &http.Server{
+	ready := &amp;atomic.Bool{}
+	ready.Store(true)
+
+	server := &amp;http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           api.New(cfg.RequestTimeout, logger),
+		Handler:           api.New(cfg.RequestTimeout, logger, ready),
 		ReadHeaderTimeout: cfg.RequestTimeout,
 	}
 
@@ -515,7 +550,11 @@ func main() {
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
-	<-stop
+	&lt;-stop
+
+	// Stop accepting new load-balancer traffic before draining in-flight requests.
+	ready.Store(false)
+	logger.Info("server draining")
 
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
@@ -559,15 +598,14 @@ curl -fsS -X POST "$BASE_URL/score" \
   -d '{"values":[1,2,3,4,5]}'</code></pre>
 
       <div class="code-title"><span>Dockerfile</span><button class="copy-btn" data-copy="dockerfile">複製</button></div>
-      <pre id="dockerfile"><code>FROM golang:1.22-alpine AS build
+      <pre id="dockerfile"><code>FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod ./
 COPY . .
-RUN go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
 
-FROM alpine:3.20
-RUN adduser -D -H app
-USER app
+FROM gcr.io/distroless/static-debian12:nonroot
+USER nonroot:nonroot
 COPY --from=build /out/server /server
 EXPOSE 8080
 ENTRYPOINT ["/server"]</code></pre>
