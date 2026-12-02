@@ -122,8 +122,27 @@
     th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
     th { background: #eef4fb; color: #243244; font-size: .9rem; }
     tr:last-child td { border-bottom: 0; }
-    .flow-wrap { overflow-x: auto; }
-    .diagram { width: 100%; min-width: 900px; height: auto; display: block; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+    .diagram { width: 100%; height: auto; display: block; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+    .compact-architecture { display: none; }
+    @media (max-width: 1199px) {
+      #architecture .diagram { display: none; }
+      .compact-architecture { display: block; overflow-wrap: anywhere; }
+      .request-steps, .architecture-support { margin: 0; padding: 0; display: grid; gap: 12px; }
+      .request-steps { list-style: none; gap: 30px; }
+      .request-steps li, .architecture-support div {
+        position: relative; min-width: 0; padding: 10px 12px;
+        border: 1px solid var(--line); border-radius: 8px; background: #eff6ff;
+      }
+      .request-steps li:not(:last-child)::after {
+        content: "↓"; position: absolute; display: grid; place-items: center;
+        top: 100%; left: 50%; width: 22px; height: 30px; transform: translateX(-50%);
+        color: var(--muted); font-weight: 800;
+      }
+      .request-steps strong, .architecture-support dt { display: block; font-weight: 800; }
+      .architecture-support div { background: #f8fafc; }
+      .architecture-support dd { margin: 0; }
+      .architecture-note { margin-bottom: 0; }
+    }
     pre { overflow-x: auto; margin: 0; padding: 14px; background: var(--code); color: #e5e7eb; border-radius: 8px; font-size: .9rem; }
     .code-title {
       display: flex;
@@ -161,7 +180,6 @@
       .hero-grid { grid-template-columns: 1fr; }
       .section-head { display: block; }
       table { min-width: 760px; }
-      .diagram { min-width: 840px; }
     }
     @media (max-width: 640px) {
       .grid-2, .grid-3, .command-grid { grid-template-columns: minmax(0, 1fr); }
@@ -226,41 +244,55 @@
       </div>
       <div class="flow-wrap">
         <svg class="diagram" viewBox="0 0 1120 500" role="img" aria-label="Golang microservice architecture" aria-describedby="microservice-arch-desc">
-          <desc id="microservice-arch-desc">展示 client request 經由 HTTP handler、middleware、service、repository、observability 和 external system 的微服務資料流。</desc>
+          <desc id="microservice-arch-desc">主路徑為 Client → HTTP Handler → Service Layer → Repository。可觀測性、設定與健康檢查是獨立的橫切能力，不是請求必經的下一站。</desc>
           <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L9,3 L0,6 Z" fill="#52637a"></path></marker></defs>
           <rect x="0" y="0" width="1120" height="500" fill="#fff"></rect>
           <text x="42" y="48" font-size="24" font-weight="800" fill="#17202a">Go Microservice Architecture</text>
           <rect x="58" y="100" width="190" height="84" rx="8" fill="#dbeafe" stroke="#93c5fd"></rect>
           <text x="86" y="134" font-size="18" font-weight="800" fill="#1d4ed8">Client</text>
-          <text x="86" y="160" font-size="13" fill="#1d4ed8">curl / UI / gateway</text>
+          <text x="86" y="160" font-size="14" fill="#1d4ed8">curl / UI / gateway</text>
           <rect x="318" y="100" width="220" height="84" rx="8" fill="#eff6ff" stroke="#93c5fd"></rect>
           <text x="348" y="134" font-size="18" font-weight="800" fill="#1d4ed8">HTTP Handler</text>
-          <text x="348" y="160" font-size="13" fill="#1d4ed8">decode / validate / encode</text>
+          <text x="348" y="160" font-size="14" fill="#1d4ed8">decode / validate / encode</text>
           <rect x="608" y="100" width="220" height="84" rx="8" fill="#f0fdf4" stroke="#86efac"></rect>
           <text x="638" y="134" font-size="18" font-weight="800" fill="#166534">Service Layer</text>
-          <text x="638" y="160" font-size="13" fill="#166534">business rule / timeout</text>
+          <text x="638" y="160" font-size="14" fill="#166534">business rule / timeout</text>
           <rect x="888" y="100" width="190" height="84" rx="8" fill="#fffbeb" stroke="#fbbf24"></rect>
-          <text x="916" y="134" font-size="18" font-weight="800" fill="#92400e">Repository</text>
-          <text x="916" y="160" font-size="13" fill="#92400e">DB / cache / external API</text>
-          <line x1="248" y1="142" x2="308" y2="142" stroke="#52637a" stroke-width="3" marker-end="url(#arrow)"></line>
-          <line x1="538" y1="142" x2="598" y2="142" stroke="#52637a" stroke-width="3" marker-end="url(#arrow)"></line>
-          <line x1="828" y1="142" x2="878" y2="142" stroke="#52637a" stroke-width="3" marker-end="url(#arrow)"></line>
+          <text x="910" y="134" font-size="18" font-weight="800" fill="#92400e">Repository</text>
+          <text x="910" y="160" font-size="14" fill="#92400e">DB / cache / external API</text>
+          <line x1="248" y1="142" x2="315" y2="142" stroke="#52637a" stroke-width="3" marker-end="url(#arrow)"></line>
+          <line x1="538" y1="142" x2="605" y2="142" stroke="#52637a" stroke-width="3" marker-end="url(#arrow)"></line>
+          <line x1="828" y1="142" x2="885" y2="142" stroke="#52637a" stroke-width="3" marker-end="url(#arrow)"></line>
 
           <rect x="318" y="276" width="220" height="92" rx="8" fill="#ecfeff" stroke="#67e8f9"></rect>
           <text x="348" y="312" font-size="18" font-weight="800" fill="#0f766e">Observability</text>
-          <text x="348" y="338" font-size="13" fill="#0f766e">log / metrics / request id</text>
+          <text x="348" y="338" font-size="14" fill="#0f766e">log / metrics / request id</text>
           <rect x="608" y="276" width="220" height="92" rx="8" fill="#f8fafc" stroke="#cbd5e1"></rect>
           <text x="638" y="312" font-size="18" font-weight="800" fill="#334155">Configuration</text>
-          <text x="638" y="338" font-size="13" fill="#475569">env / validation / defaults</text>
+          <text x="638" y="338" font-size="14" fill="#475569">env / validation / defaults</text>
           <rect x="888" y="276" width="190" height="92" rx="8" fill="#ffe4e6" stroke="#fda4af"></rect>
           <text x="916" y="312" font-size="18" font-weight="800" fill="#9f1239">Health</text>
-          <text x="916" y="338" font-size="13" fill="#9f1239">/livez /readyz</text>
-          <path d="M428 184 V266" stroke="#52637a" stroke-width="3" fill="none" marker-end="url(#arrow)"></path>
-          <path d="M718 184 V266" stroke="#52637a" stroke-width="3" fill="none" marker-end="url(#arrow)"></path>
-          <path d="M983 184 V266" stroke="#52637a" stroke-width="3" fill="none" marker-end="url(#arrow)"></path>
+          <text x="916" y="338" font-size="14" fill="#9f1239">/livez /readyz</text>
+          <text x="318" y="254" font-size="16" font-weight="800" fill="#334155">橫切能力（不是請求的下一站）</text>
           <rect x="214" y="420" width="692" height="44" rx="8" fill="#f8fafc" stroke="#cbd5e1"></rect>
           <text x="244" y="448" font-size="14" fill="#475569">架構原則：handler 不放 business logic，service 不知道 HTTP，repository 不知道 request id 格式。</text>
         </svg>
+        <div class="compact-architecture">
+          <h3>請求主路徑</h3>
+          <ol class="request-steps" role="list" aria-label="請求主路徑">
+            <li><strong>1. Client</strong>curl／網頁介面／gateway</li>
+            <li><strong>2. HTTP Handler</strong>解碼、驗證、編碼回應</li>
+            <li><strong>3. Service Layer</strong>業務規則與逾時控制</li>
+            <li><strong>4. Repository</strong>資料庫、快取或外部 API</li>
+          </ol>
+          <h3>橫切能力（不是請求的下一站）</h3>
+          <dl class="architecture-support">
+            <div><dt>Observability</dt><dd>日誌、指標與請求 ID</dd></div>
+            <div><dt>Configuration</dt><dd>環境變數、驗證與預設值</dd></div>
+            <div><dt>Health</dt><dd><code>/livez</code> 和 <code>/readyz</code></dd></div>
+          </dl>
+          <p class="architecture-note">架構原則：Handler 不放業務邏輯；Service 不依賴 HTTP；Repository 不依賴請求 ID 的格式。</p>
+        </div>
       </div>
       <p class="figure-caption">架構重點：每個邊界只做自己的事，測試與排錯才會清楚。</p>
     </section>

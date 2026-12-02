@@ -13,6 +13,7 @@ const files = [
   "Cheatsheet/cheatsheet-advanced.md",
   "圖解筆記3-4整合/golang-complete-visual-course.html",
   "docs/index.html",
+  "docs/golang-microservice-tutorial.html",
   "scripts/fix-docs-index-links.mjs",
   "scripts/check-html-home-links.mjs",
   "production-api-worker/Makefile",
@@ -71,6 +72,13 @@ const required = {
     "ReleaseNote/index.html",
     "主頁教程",
   ],
+  "docs/golang-microservice-tutorial.html": [
+    '@media (max-width: 1199px)',
+    '#architecture .diagram { display: none; }',
+    '.compact-architecture { display: block;',
+    '<ol class="request-steps"',
+    '<dl class="architecture-support">',
+  ],
   "scripts/fix-docs-index-links.mjs": [
     "forbidden docs/index link pattern remains",
     "docs/index has missing local targets",
@@ -117,6 +125,14 @@ for (const forbidden of [
   if (docsIndex.includes(forbidden)) {
     missing.push(`docs/index.html contains forbidden publishing path: ${forbidden}`);
   }
+}
+
+const microservice = existsSync("docs/golang-microservice-tutorial.html")
+  ? readFileSync("docs/golang-microservice-tutorial.html", "utf8") : "";
+const compactSteps = microservice.match(/<ol class="request-steps"[^>]*>([\s\S]*?)<\/ol>/)?.[1] ?? "";
+const steps = Array.from(compactSteps.matchAll(/<li><strong>\d+\. ([^<]+)<\/strong>/g), ([, title]) => title);
+if (steps.join(" → ") !== "Client → HTTP Handler → Service Layer → Repository") {
+  missing.push("microservice compact architecture is missing the ordered request path");
 }
 
 const contractScripts = readdirSync("scripts")
