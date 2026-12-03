@@ -105,18 +105,22 @@ maps.DeleteFunc(m1, func(k string, v int) bool {
 |---|---|---|
 | `byte` | `uint8` | 原始位元組 |
 | `rune` | `int32` | Unicode code point |
-| `string` | 唯讀 byte sequence | 文字 |
+| `string` | 不可變的位元組序列，不保證是合法 UTF-8 | 文字或原始資料 |
 
 ```go
 text := "台灣Go"
 fmt.Println(len(text))         // 8（byte 數，台=3B, 灣=3B, Go=2B）
-fmt.Println(len([]rune(text))) // 4（字元數）
+fmt.Println(len([]rune(text))) // 4（解碼後的 rune 數）
 
-// 正確遍歷 Unicode 字串
+// 以 UTF-8 解碼走訪，i 是位元組索引（0、3、6、7）
 for i, r := range text {
 	fmt.Printf("index=%d rune=%c\n", i, r)
 }
 ```
+
+`len(s)` 與 `s[a:b]` 都使用位元組；例如 `text[:1]` 只保留「台」的第一個位元組，結果不是合法 UTF-8。`for range` 遇到無效 UTF-8 時會回傳 `U+FFFD`，接著往後移一個位元組。只需計算 rune 數可用 `utf8.RuneCountInString(s)`；例如 `"e\u0301"` 有 2 個 rune，但依 Unicode 預設分段只算 1 個延伸字素叢集（使用者看到的「é」）。
+
+參考：[Go 字串走訪規格](https://go.dev/ref/spec#For_range)、[`unicode/utf8`](https://pkg.go.dev/unicode/utf8)、[Unicode UAX #29](https://www.unicode.org/reports/tr29/#Grapheme_Cluster_Boundaries)。
 
 ### `strings` 常用函式
 
@@ -127,7 +131,7 @@ s := "  Hello, Go World!  "
 strings.Contains(s, "Go")        // true
 strings.HasPrefix(s, "  Hello")  // true
 strings.HasSuffix(s, "World!  ") // true
-strings.Count(s, "o")            // 2
+strings.Count(s, "o")            // 3（Hello、Go、World 各一次）
 
 // 轉換
 strings.ToUpper(s)               // 大寫
@@ -146,12 +150,12 @@ joined := strings.Join(parts, "-")     // "a-b-c"
 strings.Index(s, "Go")          // 回傳位置（-1 表示不存在）
 strings.TrimPrefix(s, "  ")     // 去除指定前綴
 strings.TrimSuffix(s, "  ")     // 去除指定後綴
-strings.Cut(s, ",")             // before, after, found（Go 1.18+，優於 Split）
+strings.Cut(s, ",")             // before, after, found（Go 1.18+，只切第一個分隔符）
 ```
 
 ### `strings.Builder` — 高效字串拼接
 
-在迴圈中用 `+` 拼接字串會每次建立新 string（O(n²) 複雜度），應改用 `strings.Builder`：
+此例反覆把小片段加到逐漸變長的字串，會重複複製既有內容；若每次都加固定長度片段，總複製量隨片段數呈平方成長。大量累加可改用 `strings.Builder`，少量固定片段則可直接用 `+`：
 
 ```go
 // ✗ 低效：每次 += 都新建 string
@@ -167,7 +171,8 @@ for i := 0; i < 1000; i++ {
 	sb.WriteString(strconv.Itoa(i))
 	sb.WriteByte(',')
 }
-result := sb.String()
+built := sb.String()
+fmt.Println(result == built) // true
 ```
 
 | strings.Builder 方法 | 用途 |
@@ -177,7 +182,7 @@ result := sb.String()
 | `WriteRune(r)` | 寫入 rune（Unicode） |
 | `Grow(n)` | 預先分配至少 n byte 空間 |
 | `String()` | 取得最終字串 |
-| `Reset()` | 清空（可配合 sync.Pool 重用）|
+| `Reset()` | 清空 Builder；不保留內部緩衝區供下次寫入（勿把 Reset 當成容量重用）|
 
 ### `strconv` — 型別轉換
 
