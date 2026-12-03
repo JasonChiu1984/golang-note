@@ -105,7 +105,7 @@ for i := 0; i < 3; i++ {
 }
 ```
 
-> **Go 1.22 已修正此問題**：`for` 迴圈的每次迭代會建立新的獨立變數，不再需要以上 workaround。但閱讀舊代碼時仍需理解此陷阱。
+> **Go 1.22 的改動只適用於迴圈宣告的新變數**：當此檔案採用 Go 1.22 或更新的語言版本（通常由 `go.mod` 的 `go` 指示設定），`for i := 0; …` 和 `for _, v := range values` 會為每輪建立獨立變數。若先在外面宣告，再用 `for i = 0; …` 或 `for _, v = range values` 賦值，仍會共用同一個變數；閉包若需要保留當輪的值，仍應傳參數或建立區域副本。只更新工具鏈、不更新專案語言版本，預設不會改用新規則。參考：[Go 語言規格](https://go.dev/ref/spec#For_statements)、[Go 1.22 迴圈變數說明](https://go.dev/blog/loopvar-preview)。
 
 ### `defer` 進階行為
 
