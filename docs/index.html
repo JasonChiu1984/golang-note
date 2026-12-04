@@ -282,6 +282,10 @@
     @media (max-width: 640px) {
       .syntax-grid, .case-grid, .topic-grid, .review-grid, .walk-grid, .scenario-grid, .index-grid, .grid-2, .grid-3, .grid-4 { grid-template-columns: minmax(0, 1fr); }
     .syntax-card td { overflow-wrap: anywhere; }
+    .jump-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin-top: 16px; }
+    .jump-card { min-width: 0; display: grid; align-content: start; justify-items: start; gap: 4px; padding: 12px; border: 1px solid var(--line); border-top-width: 3px; border-radius: 12px; background: var(--panel); overflow-wrap: anywhere; }
+    .jump-card:hover strong { text-decoration: underline; }
+    .jump-card:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
     .syntax-card pre, .case-card pre { max-width: 100%; }
     }
     @media (max-width: 980px) {
@@ -300,7 +304,7 @@
       <div>
         <p class="eyebrow">圖解筆記 3 + 4 / 單一完整 HTML</p>
         <h1>Golang 從語法到 Production 的完整圖解課</h1>
-        <p>把圖解筆記3的語法、併發、任務系統、200 語法範例、200 常用案例，和圖解筆記4的現代標準庫、database/sql、Observability、Production API Flow 合併成同一份可搜尋、可跳轉、可校閱的資深工程教材。2026-11-13 已補齊 Go 1.27.4 語法／Release Notes 更新入口；既有 production 範本仍保留原相容設定。</p>
+        <p>把圖解筆記3的語法、併發、任務系統、200 個常用語法範例，和圖解筆記4的現代標準庫、database/sql、Observability、Production API Flow 合併成同一份可搜尋、可跳轉、可校閱的資深工程教材。2026-11-13 已補齊 Go 1.27.4 語法／Release Notes 更新入口；既有 production 範本仍保留原相容設定。</p>
       </div>
       <div class="hero-stats" aria-label="課程摘要">
         <a class="stat" href="#syntax-from-note3"><strong>40</strong><span>單一語法卡</span></a>
@@ -491,7 +495,7 @@ go vet ./...</code></pre>
         <article class="path-card">
           <span class="badge">圖解筆記3</span>
           <h3>語法到大型任務系統</h3>
-          <p class="muted">包含語法卡列表、40 張單一語法卡、並發爬蟲架構、工程決策、Production checklist、200 語法範例與 200 常用案例。</p>
+          <p class="muted">包含語法卡列表、40 張單一語法卡、並發爬蟲架構、工程決策、Production checklist 與 200 個常用語法範例。</p>
         </article>
         <article class="path-card">
           <span class="badge amber">圖解筆記4</span>
@@ -740,46 +744,46 @@ make compose-smoke
 docker compose down -v</code></pre>
       </div>
       <div class="jump-grid">
-        <button class="jump-card" style="border-top-color:var(--blue)" data-src="#syntax-from-note3">
+        <a class="jump-card" style="border-top-color:var(--blue)" href="#syntax-from-note3">
           <span class="badge">Note 3</span>
           <strong>語法卡列表</strong>
           <span>40 張 Go 語法卡快速索引。</span>
-        </button>
-        <button class="jump-card" style="border-top-color:var(--teal)" data-src="#project-from-note3">
+        </a>
+        <a class="jump-card" style="border-top-color:var(--teal)" href="#project-from-note3">
           <span class="badge green">Note 3</span>
           <strong>大型專案圖解</strong>
           <span>並發爬蟲 / 任務系統。</span>
-        </button>
-        <button class="jump-card" style="border-top-color:var(--rose)" data-src="#project-from-note3">
+        </a>
+        <a class="jump-card" style="border-top-color:var(--rose)" href="#project-from-note3">
           <span class="badge rose">Note 3</span>
           <strong>工程決策</strong>
           <span>queue、retry、panic、shutdown。</span>
-        </button>
-        <button class="jump-card" style="border-top-color:var(--amber)" data-src="#examples-200">
+        </a>
+        <a class="jump-card" style="border-top-color:var(--amber)" href="#examples-200">
           <span class="badge amber">Note 3</span>
-          <strong>200 常用案例</strong>
-          <span>含 40 個真實工程案例。</span>
-        </button>
-        <button class="jump-card" style="border-top-color:var(--violet)" data-src="#production-advanced">
+          <strong>200 個常用語法範例</strong>
+          <span>可依類別或關鍵字查找 Go 程式片段。</span>
+        </a>
+        <a class="jump-card" style="border-top-color:var(--violet)" href="#production-advanced">
           <span class="badge violet">Note 4</span>
           <strong>Production 語法索引</strong>
           <span>slices、maps、ServeMux、DB、Observability。</span>
-        </button>
-        <button class="jump-card" style="border-top-color:var(--green)" data-src="#production-advanced">
+        </a>
+        <a class="jump-card" style="border-top-color:var(--green)" href="#production-advanced">
           <span class="badge green">Note 4</span>
           <strong>Go 1.21-1.26</strong>
           <span>slices / maps / ServeMux / runtime / testing。</span>
-        </button>
-        <button class="jump-card" style="border-top-color:var(--teal)" data-src="#database-layer">
+        </a>
+        <a class="jump-card" style="border-top-color:var(--teal)" href="#database-layer">
           <span class="badge green">Note 4</span>
           <strong>Database Layer</strong>
           <span>database/sql、tx、pool。</span>
-        </button>
-        <button class="jump-card" style="border-top-color:var(--amber)" data-src="#observability">
+        </a>
+        <a class="jump-card" style="border-top-color:var(--amber)" href="#observability">
           <span class="badge amber">Note 4</span>
           <strong>Observability</strong>
           <span>log、metrics、trace、health、pprof。</span>
-        </button>
+        </a>
       </div>
     </section>
 
