@@ -479,7 +479,9 @@ func TestMain(m *testing.M) {
 | 對 closed channel send | 關閉者不清楚 | 由 sender 負責 close |
 | map concurrent write | map 非 thread-safe | 加 mutex 或集中到單一 goroutine |
 | worker 無上限 | 流量一高就爆 | 用 worker pool 或 semaphore |
-| loop variable capture | goroutine 捕獲到同一個變數 | Go 1.22+ 已修正；舊版用參數傳入 |
+| loop variable capture | 閉包共用由迴圈反覆賦值的同一個變數 | 採用 Go 1.22+ 語言版本且在迴圈用 `:=` 宣告時，每輪有獨立變數。若用 `=` 重用外部變數，或套件仍採用舊語言版本，改以參數傳入當輪的值。 |
+
+單純更新工具鏈不會改變套件的語言版本。以同一個 slice 的 `10、20、30` 為例，等迴圈結束後再執行閉包：Go 1.22+ 語言模式下，`for _, v := range values` 得 `10、20、30`，但 `var v int; for _, v = range values` 得 `30、30、30`。新規則也不會把指標所指的資料複製一份。參見[語言規格](https://go.dev/ref/spec#For_statements)與[可重跑測試](../examples/loop_capture_test.go)。
 
 ## 小練習
 
