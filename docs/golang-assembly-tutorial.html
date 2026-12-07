@@ -294,8 +294,8 @@ mkdir -p internal/compute</code></pre>
           </ul>
         </article>
         <article class="warning">
-          <strong>部署注意</strong>
-          <p>若 production 會跑在 amd64 與 arm64 混合環境，必須在 CI 加入 <code>GOARCH=amd64</code> 與 <code>GOARCH=arm64</code> 的 build/test gate。</p>
+          <strong>部署與 ABI0 / ABIInternal 注意</strong>
+          <p>若 production 會跑在 amd64 與 arm64 混合環境，必須在 CI 加入 <code>GOARCH=amd64</code> 與 <code>GOARCH=arm64</code> 的 build/test gate。此外，手寫 <code>.s</code> 預設採用 <code>ABI0</code>（stack 傳參），而 Go 函式使用 <code>ABIInternal</code>（暫存器傳參）；呼叫短 slice 時，編譯器產生的 ABI wrapper 成本可能抵銷純量迴圈收益，因此實務上應搭配迴圈展開或 SIMD 並以 <code>benchstat</code> 實測。</p>
         </article>
       </div>
     </section>
@@ -316,6 +316,15 @@ func Score(values []uint64) uint64 {
 		return 0
 	}
 	return score(values)
+}
+
+// ScoreGeneric serves as both the non-amd64 fallback and the differential test oracle.
+func ScoreGeneric(values []uint64) uint64 {
+	var total uint64
+	for _, value := range values {
+		total += value
+	}
+	return total
 }</code></pre>
 
       <div class="code-title"><span>internal/compute/score_amd64.go</span><button class="copy-btn" data-copy="score-amd64-go">複製</button></div>
@@ -331,40 +340,59 @@ func score(values []uint64) uint64</code></pre>
 package compute
 
 func score(values []uint64) uint64 {
-	var total uint64
-	for _, value := range values {
-		total += value
-	}
-	return total
+	return ScoreGeneric(values)
 }</code></pre>
 
-      <div class="code-title"><span>internal/compute/score_amd64.s</span><button class="copy-btn" data-copy="score-asm">複製</button></div>
+      <div class="code-title"><span>internal/compute/score_amd64.s（4x Unrolled 累加迴圈）</span><button class="copy-btn" data-copy="score-asm">複製</button></div>
       <pre id="score-asm"><code>//go:build amd64
 
 #include "textflag.h"
 
 // func score(values []uint64) uint64
+// ABI0 stack layout: values_base+0(FP), values_len+8(FP), values_cap+16(FP), ret+24(FP)
 TEXT ·score(SB), NOSPLIT, $0-32
 	MOVQ values_base+0(FP), SI
 	MOVQ values_len+8(FP), CX
 	XORQ AX, AX
+	XORQ BX, BX
+	XORQ DX, DX
+	XORQ R8, R8
 
-loop:
+loop4:
+	CMPQ CX, $4
+	JL tail
+	ADDQ 0(SI), AX
+	ADDQ 8(SI), BX
+	ADDQ 16(SI), DX
+	ADDQ 24(SI), R8
+	ADDQ $32, SI
+	SUBQ $4, CX
+	JMP loop4
+
+tail:
+	ADDQ BX, AX
+	ADDQ DX, AX
+	ADDQ R8, AX
+
+loop1:
 	TESTQ CX, CX
 	JEQ done
 	ADDQ (SI), AX
 	ADDQ $8, SI
 	DECQ CX
-	JMP loop
+	JMP loop1
 
 done:
 	MOVQ AX, ret+24(FP)
 	RET</code></pre>
 
-      <div class="code-title"><span>internal/compute/score_test.go</span><button class="copy-btn" data-copy="score-test">複製</button></div>
+      <div class="code-title"><span>internal/compute/score_test.go（含 Differential Fuzzing）</span><button class="copy-btn" data-copy="score-test">複製</button></div>
       <pre id="score-test"><code>package compute
 
-import "testing"
+import (
+	"encoding/binary"
+	"testing"
+)
 
 func TestScore(t *testing.T) {
 	cases := []struct {
@@ -374,6 +402,7 @@ func TestScore(t *testing.T) {
 	}{
 		{name: "empty", values: nil, want: 0},
 		{name: "small", values: []uint64{1, 2, 3, 4, 5}, want: 15},
+		{name: "unroll-exact", values: []uint64{10, 20, 30, 40, 50, 60, 70, 80}, want: 360},
 		{name: "overflow", values: []uint64{^uint64(0), 1}, want: 0},
 	}
 	for _, tc := range cases {
@@ -385,16 +414,42 @@ func TestScore(t *testing.T) {
 	}
 }
 
+func FuzzScoreDifferential(f *testing.F) {
+	f.Add([]byte{})
+	f.Add([]byte{1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0})
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		n := len(raw) / 8
+		values := make([]uint64, n)
+		for i := 0; i &lt; n; i++ {
+			values[i] = binary.LittleEndian.Uint64(raw[i*8 : (i+1)*8])
+		}
+		if got, want := Score(values), ScoreGeneric(values); got != want {
+			t.Fatalf("mismatch for len=%d: asm=%d generic=%d", n, got, want)
+		}
+	})
+}
+
 func BenchmarkScore(b *testing.B) {
 	values := make([]uint64, 4096)
 	for i := range values {
 		values[i] = uint64(i + 1)
 	}
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for i := 0; i &lt; b.N; i++ {
 		_ = Score(values)
 	}
 }</code></pre>
+
+      <div class="panel" style="margin-top:16px">
+        <span class="badge">互動實驗</span>
+        <h3>ABI0 Stack Frame 與 4x Unrolled 暫存器模擬器</h3>
+        <p class="muted">調整 slice 長度，觀察 <code>values_base+0(FP)</code> / <code>values_len+8(FP)</code> 如何分派到 4 條獨立累加器（<code>AX</code>、<code>BX</code>、<code>DX</code>、<code>R8</code>）與尾端迴圈次數。</p>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:10px 0">
+          <label for="asmLenSlider"><strong>Slice 長度 (len)：</strong><span id="asmLenValue">15</span></label>
+          <input id="asmLenSlider" type="range" min="0" max="64" value="15" style="flex:1;min-width:180px">
+        </div>
+        <div id="asmSimOutput" class="grid-3" aria-live="polite"></div>
+      </div>
     </section>
 
     <section id="verification">
@@ -495,6 +550,26 @@ go tool objdump -s 'score' compute.test | sed -n '1,120p'</code></pre>
         }
       });
     });
+
+    const asmSlider = document.getElementById("asmLenSlider");
+    const asmLenValue = document.getElementById("asmLenValue");
+    const asmSimOutput = document.getElementById("asmSimOutput");
+    if (asmSlider && asmLenValue && asmSimOutput) {
+      const renderAsmSim = () => {
+        const n = Number(asmSlider.value);
+        const unrollIters = Math.floor(n / 4);
+        const tailIters = n % 4;
+        const bytesRead = n * 8;
+        asmLenValue.textContent = String(n);
+        asmSimOutput.innerHTML = [
+          `<div class="card"><span class="badge">ABI0 Frame</span><h3>32 bytes ($0-32)</h3><p><code>+0(FP)</code> ptr、<code>+8(FP)</code> len=${n}、<code>+16(FP)</code> cap、<code>+24(FP)</code> ret</p></div>`,
+          `<div class="card"><span class="badge green">loop4 (4x Unroll)</span><h3>${unrollIters} 次迭代</h3><p>並行累加 <code>AX/BX/DX/R8</code>，共推進 ${unrollIters * 32} bytes</p></div>`,
+          `<div class="card"><span class="badge amber">loop1 (Tail)</span><h3>${tailIters} 次迭代</h3><p>總讀取 ${bytesRead} bytes；${n < 16 ? "短 slice 建議優先用 pure Go（避免 ABI0 wrapper 開銷）" : "長度足夠攤提 ABI0 呼叫開銷"}</p></div>`
+        ].join("");
+      };
+      renderAsmSim();
+      asmSlider.addEventListener("input", renderAsmSim);
+    }
   </script>
 </body>
 </html>
