@@ -295,7 +295,7 @@ mkdir -p internal/compute</code></pre>
         </article>
         <article class="warning">
           <strong>部署注意</strong>
-          <p>若 production 會跑在 amd64 與 arm64 混合環境，必須在 CI 加入 <code>GOARCH=amd64</code> 與 <code>GOARCH=arm64</code> 的 build/test gate。</p>
+          <p>若 production 會跑在 amd64 與 arm64 混合環境，必須在 CI 在各架構的原生 runner 執行 <code>go test</code>；交叉編譯只驗證可產生目標測試檔，不代表測試已執行。</p>
         </article>
       </div>
     </section>
@@ -409,20 +409,26 @@ func BenchmarkScore(b *testing.B) {
           <thead><tr><th>驗證項</th><th>指令</th><th>通過條件</th></tr></thead>
           <tbody>
             <tr><td>功能測試</td><td><code>go test ./... -count=1</code></td><td>table tests 全部通過。</td></tr>
-            <tr><td>amd64 build</td><td><code>GOARCH=amd64 go test ./... -count=1</code></td><td>assembly symbol 正確連結。</td></tr>
-            <tr><td>fallback build</td><td><code>GOARCH=arm64 go test ./... -count=1</code></td><td>generic fallback 可用。</td></tr>
+            <tr><td>amd64 原生測試</td><td>在 amd64 runner 執行 <code>go test ./... -count=1</code></td><td>實際執行組合語言路徑，包括溢位案例。</td></tr>
+            <tr><td>ARM64 交叉編譯</td><td><code>CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go test -c -o compute-linux-arm64.test ./internal/compute</code></td><td>產生目標測試檔；在原生 ARM64 runner 另跑 <code>go test ./... -count=1</code> 才驗證 fallback 行為。</td></tr>
             <tr><td>benchmark</td><td><code>go test ./internal/compute -bench=. -benchmem -count=10</code></td><td>記錄 ns/op、B/op、allocs/op 與 CPU/Go version。</td></tr>
             <tr><td>反組譯</td><td><code>go test -c ./internal/compute && go tool objdump -s 'score' compute.test</code></td><td>能看到目標 symbol 與預期指令。</td></tr>
           </tbody>
         </table>
       </div>
       <div class="code-title"><span>固定驗證指令</span><button class="copy-btn" data-copy="verify-code">複製</button></div>
-      <pre id="verify-code"><code>go test ./... -count=1
-GOARCH=amd64 go test ./... -count=1
-GOARCH=arm64 go test ./... -count=1
+      <pre id="verify-code"><code># 在原生 amd64 與原生 arm64 runner 分開執行
+go env GOOS GOARCH
+go test ./... -count=1
 go test ./internal/compute -bench=. -benchmem -count=10
+
+# 只交叉編譯 Linux ARM64 的測試程式，不在目前主機執行
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go test -c -o compute-linux-arm64.test ./internal/compute
+
+# 在原生 amd64 runner 反組譯組合語言路徑
 go test -c ./internal/compute
 go tool objdump -s 'score' compute.test | sed -n '1,120p'</code></pre>
+      <p><code>GOARCH</code> 設定的是目標架構，不是模擬器。若主機不能執行該目標，未加 <code>-c</code> 的 <code>go test</code> 會在啟動測試檔時失敗，即使編譯和連結已成功。詳見 <a href="https://pkg.go.dev/cmd/go#hdr-Testing_flags">Go 測試旗標</a>。</p>
     </section>
 
     <section id="troubleshooting">
@@ -439,7 +445,7 @@ go tool objdump -s 'score' compute.test | sed -n '1,120p'</code></pre>
             <tr><td><code>missing function body</code></td><td>Go declaration 找不到 `.s` 實作。</td><td>確認 <code>score_amd64.go</code> 和 <code>score_amd64.s</code> build tag 一致。</td></tr>
             <tr><td><code>relocation target not defined</code></td><td>symbol 名稱不一致。</td><td>同 package 使用 <code>TEXT ·score(SB)</code>，注意 middle dot。</td></tr>
             <tr><td>結果錯誤但不 panic</td><td>slice header offset 或 return offset 錯誤。</td><td>用空值、小值、溢位與大資料 table tests 固定行為。</td></tr>
-            <tr><td>非 amd64 失敗</td><td>fallback 缺失或 build constraint 錯。</td><td>保留 <code>score_generic.go</code> 並跑 <code>GOARCH=arm64 go test</code>。</td></tr>
+            <tr><td>非 amd64 失敗</td><td>fallback 缺失或 build constraint 錯。</td><td>確認 <code>score_generic.go</code> 有納入目標建置。若遇到 <code>exec format error</code>，先區分跨架構執行與編譯失敗；回到原生 ARM64 runner 驗證行為。</td></tr>
             <tr><td>效能沒提升</td><td>瓶頸不在該 loop，或 Go compiler 已足夠最佳化。</td><td>用 pprof 與 benchstat 判斷，不要只看單次 benchmark。</td></tr>
           </tbody>
         </table>

@@ -606,7 +606,7 @@ curl -sS -X POST http://127.0.0.1:8080/score \
             <tr><td>`missing function body`</td><td>Go declaration 找不到對應 `.s` 實作，或 build tag 沒套上。</td><td>確認 `score_amd64.go` 與 `score_amd64.s` 都有 `//go:build amd64`。</td></tr>
             <tr><td>`relocation target not defined`</td><td>symbol 名稱不一致。</td><td>同 package 內使用 `TEXT ·score(SB)`，注意中間是 middle dot。</td></tr>
             <tr><td>結果錯誤但不 panic</td><td>slice header offset、return offset 或 register 使用錯誤。</td><td>先用小輸入建立 table tests，再加 fuzz / property tests。</td></tr>
-            <tr><td>非 amd64 build 失敗</td><td>沒有 fallback 或 build constraint 錯誤。</td><td>保留 `score_generic.go`，並用 `GOARCH=arm64 go test ./...` 檢查 fallback。</td></tr>
+            <tr><td>非 amd64 build 失敗</td><td>沒有 fallback 或 build constraint 錯誤。</td><td>保留 <code>score_generic.go</code>。跨架構先用 <code>CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go test -c -o compute-linux-arm64.test ./internal/compute</code> 驗證編譯；在原生 ARM64 runner 執行 <code>go test ./... -count=1</code> 驗證行為。若遇 <code>exec format error</code>，先確認測試檔能否在該主機執行。</td></tr>
             <tr><td>效能沒有變快</td><td>瓶頸不在該 loop，或 Go compiler 已足夠最佳化。</td><td>用 pprof 找真正 hot path；不要憑直覺保留 assembly。</td></tr>
           </tbody>
         </table>
