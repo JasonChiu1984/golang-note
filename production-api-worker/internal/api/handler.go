@@ -184,6 +184,10 @@ func decodeJobInput(w http.ResponseWriter, r *http.Request, bodyLimit int64) (do
 		return domain.JobInput{}, fmt.Errorf("decode job input: %v: %w", err, domain.ErrInvalidInput)
 	}
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			return domain.JobInput{}, fmt.Errorf("decode job input: request body larger than %d bytes: %w", maxBytesErr.Limit, errPayloadTooLarge)
+		}
 		return domain.JobInput{}, fmt.Errorf("decode job input: multiple JSON values: %w", domain.ErrInvalidInput)
 	}
 	return input, nil

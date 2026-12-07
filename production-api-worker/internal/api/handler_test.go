@@ -720,3 +720,41 @@ func (q *fakeQueue) Enqueue(ctx context.Context, task worker.Task) error {
 	q.got = append(q.got, task)
 	return q.err
 }
+
+func TestRequestBodyLimitContractAfterFirstJSONValue(t *testing.T) {
+	const body = `{"name":"resize","payload":"image"}`
+	const fixedLimit = int64(len(body))
+	tests := []struct {
+		name  string
+		input string
+		limit int64
+		want  int
+		code  string
+	}{
+		{"exact limit", body, fixedLimit, http.StatusAccepted, ""},
+		{"trailing whitespace within limit", body + " ", fixedLimit + 1, http.StatusAccepted, ""},
+		{"trailing whitespace over limit", body + " ", fixedLimit, http.StatusRequestEntityTooLarge, "payload_too_large"},
+		{"second value within limit", body + " {}", fixedLimit + 3, http.StatusBadRequest, "invalid_input"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newContractHandlerWithOptions(t, nil, WithRequestBodyLimitBytes(tt.limit))
+			req := httptest.NewRequest(http.MethodPost, "/jobs", strings.NewReader(tt.input))
+			req.Header.Set(requestIDHeader, "body-boundary")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tt.want || rec.Header().Get(requestIDHeader) != "body-boundary" {
+				t.Fatalf("status = %d, want %d; request ID = %q: %s", rec.Code, tt.want, rec.Header().Get(requestIDHeader), rec.Body.String())
+			}
+			if tt.code != "" {
+				var response errorResponse
+				if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
+					t.Fatal(err)
+				}
+				if response.Error.Code != tt.code {
+					t.Fatalf("error code = %q, want %q", response.Error.Code, tt.code)
+				}
+			}
+		})
+	}
+}
