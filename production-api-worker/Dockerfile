@@ -1,4 +1,5 @@
-FROM golang:1.22 AS build
+FROM golang:1.26.11 AS build
+ENV GOTOOLCHAIN=local
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

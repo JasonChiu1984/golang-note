@@ -1034,6 +1034,7 @@ function pageHtml(minor, release, officialSections) {
   const syntaxExamples = minor === 27
     ? '<p class="lead">語法驗證：<a href="https://github.com/JasonChiu1984/golang-note/tree/main/examples/go127">Go 1.27 可執行範例與正反測試</a>；在該獨立 module 執行 <code>go test -race ./...</code> 與 <code>go vet ./...</code>。不修改 production module 相依。</p>'
     : "";
+  const hasNovemberSecurity = minor === 26 || minor === 27;
   const performanceNav = data.performance?.length
     ? '      <a class="nav-link" href="#performance-comparison">效能比較</a>\n'
     : "\n";
@@ -1101,7 +1102,7 @@ function pageHtml(minor, release, officialSections) {
     .footer { margin-top:28px; padding:14px 16px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--muted); }
     @media (max-width:820px){ .hero,main{width:min(100% - 24px,1180px)} .summary-grid{grid-template-columns:1fr 1fr} .report-note{grid-template-columns:1fr} table{min-width:760px} .summary-table{min-width:0} .summary-table th,.summary-table td{padding:10px 11px;font-size:14px} .lead{font-size:16px} }
     @media (max-width:560px){ .summary-grid{grid-template-columns:1fr} .summary-table col:nth-child(1){width:24%}.summary-table col:nth-child(2){width:38%}.summary-table col:nth-child(3){width:38%} }
-  </style>
+${hasNovemberSecurity ? '    section { scroll-margin-top:120px; }\n    @media (max-width:1024px){ nav{position:static} section{scroll-margin-top:.75rem} }\n    @media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} }\n' : ""}  </style>
 </head>
 <body>
   <header>
@@ -1128,7 +1129,7 @@ function pageHtml(minor, release, officialSections) {
   <main>
     <nav aria-label="Go 1.${minor} Release Note Navigation">
       <a class="nav-link" href="../docs/index.html">主頁教程</a>
-      <a class="nav-link" href="#executive-summary">摘要</a>
+${hasNovemberSecurity ? '      <a class="nav-link" href="#security-2026-11">11 月安全修補</a>\n' : ""}      <a class="nav-link" href="#executive-summary">摘要</a>
       <a class="nav-link" href="#overview">總覽</a>
       <a class="nav-link" href="#impact-matrix">影響矩陣</a>
 ${performanceNav}\
@@ -1141,9 +1142,9 @@ ${officialDetailNav}\
       <a class="nav-link" href="#migration-plan">導入計畫</a>
       <a class="nav-link" href="#verification">驗證</a>
       <a class="nav-link" href="#troubleshooting">排錯</a>
-      <a class="nav-link" href="${officialUrl}">官方文件</a>
+${hasNovemberSecurity ? '      <a class="nav-link" href="#best-practices">最佳實務</a>\n' : ""}      <a class="nav-link" href="${officialUrl}">官方文件</a>
     </nav>
-${minor >= 26 ? novemberSecurityHtml() : ""}
+${hasNovemberSecurity ? novemberSecurityHtml() : ""}
     <section id="executive-summary">
       <div class="section-head"><h2>Executive Summary</h2><p>本版本報告定位在工程導入與升級審查，不是官方逐字翻譯。</p></div>
       <div class="report-note">

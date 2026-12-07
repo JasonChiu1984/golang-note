@@ -13,6 +13,7 @@ const files = [
   "Cheatsheet/cheatsheet-advanced.md",
   "圖解筆記3-4整合/golang-complete-visual-course.html",
   "docs/index.html",
+  "docs/golang-microservice-tutorial.html",
   "scripts/fix-docs-index-links.mjs",
   "scripts/check-html-home-links.mjs",
   "production-api-worker/Makefile",
@@ -71,6 +72,13 @@ const required = {
     "ReleaseNote/index.html",
     "主頁教程",
   ],
+  "docs/golang-microservice-tutorial.html": [
+    '@media (max-width: 1199px)',
+    '#architecture .diagram { display: none; }',
+    '.compact-architecture { display: block;',
+    '<ol class="request-steps"',
+    '<dl class="architecture-support">',
+  ],
   "scripts/fix-docs-index-links.mjs": [
     "forbidden docs/index link pattern remains",
     "docs/index has missing local targets",
@@ -117,6 +125,30 @@ for (const forbidden of [
   if (docsIndex.includes(forbidden)) {
     missing.push(`docs/index.html contains forbidden publishing path: ${forbidden}`);
   }
+}
+
+// The jump card opens the snippet library, not the unpublished case collection.
+for (const file of ["docs/index.html", "圖解筆記3-4整合/golang-complete-visual-course.html"]) {
+  if (!existsSync(file)) continue; // Missing files are already reported above.
+  const html = readFileSync(file, "utf8");
+  const title = html.match(/<section id="examples-200">[\s\S]*?<h2>Note 3 合併：([^<]+)<\/h2>/)?.[1];
+  const cards = [...html.matchAll(/<a class="jump-card"[^>]*href="#([^"]+)"[^>]*>[\s\S]*?<strong>([^<]+)<\/strong>[\s\S]*?<\/a>/g)];
+  const label = cards.find(([, id]) => id === "examples-200")?.[2];
+  if (cards.length !== 8 || cards.some(([, id]) => !html.includes(`id="${id}"`))) {
+    missing.push(`${file}: project jump cards must be native links to sections`);
+  }
+  if (title !== "200 個常用語法範例" || label !== title ||
+      /200 常用案例|40 個真實工程案例/.test(html)) {
+    missing.push(`${file}: the examples navigation must describe the published snippet library`);
+  }
+}
+
+const microservice = existsSync("docs/golang-microservice-tutorial.html")
+  ? readFileSync("docs/golang-microservice-tutorial.html", "utf8") : "";
+const compactSteps = microservice.match(/<ol class="request-steps"[^>]*>([\s\S]*?)<\/ol>/)?.[1] ?? "";
+const steps = Array.from(compactSteps.matchAll(/<li><strong>\d+\. ([^<]+)<\/strong>/g), ([, title]) => title);
+if (steps.join(" → ") !== "Client → HTTP Handler → Service Layer → Repository") {
+  missing.push("microservice compact architecture is missing the ordered request path");
 }
 
 const contractScripts = readdirSync("scripts")

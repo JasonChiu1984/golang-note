@@ -12,6 +12,7 @@ const files = {
   cheatsheet: "Cheatsheet/cheatsheet-advanced.md",
   visualCourse: "圖解筆記3-4整合/golang-complete-visual-course.html",
   dockerfile: "production-api-worker/Dockerfile",
+  module: "production-api-worker/go.mod",
   makefile: "production-api-worker/Makefile",
   workflow: ".github/workflows/ci.yml",
   productionWorkflow: "production-api-worker/.github/workflows/production-api-worker.yml",
@@ -87,8 +88,14 @@ requireTerms(files.visualCourse, [
   "distroless/static-debian12",
 ]);
 
+const buildVersion = existsSync(files.module)
+  ? readFileSync(files.module, "utf8").match(/^go (\d+\.\d+\.\d+)$/m)?.[1]
+  : undefined;
+if (!buildVersion) missing.push(`${files.module} requires an exact Go patch baseline`);
+
 requireTerms(files.dockerfile, [
-  "FROM golang:1.22 AS build",
+  `FROM golang:${buildVersion} AS build`,
+  "ENV GOTOOLCHAIN=local",
   "CGO_ENABLED=0 go build -o /out/api-worker ./cmd/api-worker",
   "CGO_ENABLED=0 go build -o /out/migrate ./cmd/migrate",
   "FROM gcr.io/distroless/static-debian12",

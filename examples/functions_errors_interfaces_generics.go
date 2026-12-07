@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 )
 
 var errDivideByZero = errors.New("divide by zero")
@@ -58,6 +59,34 @@ func divide(a, b int) (int, error) {
 		return 0, fmt.Errorf("divide %d by %d: %w", a, b, errDivideByZero)
 	}
 	return a / b, nil
+}
+
+func retry(ctx context.Context, fn func(context.Context) error, maxAttempts int) error {
+	if maxAttempts < 1 {
+		return errors.New("maxAttempts must be at least 1")
+	}
+	for attempt := 1; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		err := fn(ctx)
+		if err == nil {
+			return nil
+		}
+		if canceled := ctx.Err(); canceled != nil {
+			return canceled
+		}
+		if attempt == maxAttempts {
+			return fmt.Errorf("retry after %d attempt(s): %w", attempt, err)
+		}
+		timer := time.NewTimer(100 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
+	}
 }
 
 func First[T any](items []T) (T, bool) {

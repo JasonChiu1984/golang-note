@@ -52,14 +52,32 @@ func readFile(path string) (content []byte, err error) {
 type Handler func(ctx context.Context, input string) (string, error)
 
 // 接收函式作為參數（callback / strategy pattern）
-func retry(ctx context.Context, fn func() error, maxAttempts int) error {
-	for i := 0; i < maxAttempts; i++ {
-		if err := fn(); err == nil {
+func retry(ctx context.Context, fn func(context.Context) error, maxAttempts int) error {
+	if maxAttempts < 1 {
+		return errors.New("maxAttempts must be at least 1")
+	}
+	for attempt := 1; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		err := fn(ctx)
+		if err == nil {
 			return nil
 		}
-		time.Sleep(time.Duration(i+1) * time.Second)
+		if canceled := ctx.Err(); canceled != nil {
+			return canceled
+		}
+		if attempt == maxAttempts {
+			return fmt.Errorf("retry after %d attempt(s): %w", attempt, err)
+		}
+		timer := time.NewTimer(100 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+		}
 	}
-	return errors.New("max retries exceeded")
 }
 
 // 回傳函式（middleware / decorator pattern）
@@ -76,6 +94,12 @@ go func() {
 	doWork()
 }()
 ```
+
+這個重試範例只等待兩次嘗試之間的間隔，最後失敗會保留原始錯誤供 `errors.Is`／`errors.As` 查找。取消會停止等待，不會強制中止不理會 `ctx` 的 callback；底層 I/O 也要使用同一個 context。範例假設呼叫端已判斷操作可安全重試。正式服務須另外區分暫時錯誤與永久錯誤，以及是否可能重複寫入。
+
+實作與測試：[Go 範例](../examples/functions_errors_interfaces_generics.go) · [重試回歸測試](../examples/retry_test.go)。
+
+參考：[`context.Context`](https://pkg.go.dev/context#Context)、[`time.NewTimer`](https://pkg.go.dev/time#NewTimer)、[`errors.Is`](https://pkg.go.dev/errors#Is)。
 
 ### 閉包 (Closure) 與陷阱
 
@@ -105,7 +129,7 @@ for i := 0; i < 3; i++ {
 }
 ```
 
-> **Go 1.22 已修正此問題**：`for` 迴圈的每次迭代會建立新的獨立變數，不再需要以上 workaround。但閱讀舊代碼時仍需理解此陷阱。
+> **Go 1.22 的改動只適用於迴圈宣告的新變數**：當此檔案採用 Go 1.22 或更新的語言版本（通常由 `go.mod` 的 `go` 指示設定），`for i := 0; …` 和 `for _, v := range values` 會為每輪建立獨立變數。若先在外面宣告，再用 `for i = 0; …` 或 `for _, v = range values` 賦值，仍會共用同一個變數；閉包若需要保留當輪的值，仍應傳參數或建立區域副本。只更新工具鏈、不更新專案語言版本，預設不會改用新規則。參考：[Go 語言規格](https://go.dev/ref/spec#For_statements)、[Go 1.22 迴圈變數說明](https://go.dev/blog/loopvar-preview)。
 
 ### `defer` 進階行為
 

@@ -396,7 +396,7 @@ func transferMoney(ctx context.Context, db *sql.DB, from, to int64, amount int) 
 
 ## `log/slog` 結構化日誌 (Go 1.21+)
 
-`log/slog` 是官方的結構化日誌套件，輸出機器可解析的 JSON，是現代雲原生服務的標準。
+`log/slog` 是標準庫的結構化日誌套件。預設 logger 交由 `log` 套件輸出文字；需要逐行 JSON 時，請明確設定 `slog.NewJSONHandler`。
 
 ### 基本用法
 
@@ -408,7 +408,7 @@ slog.Warn("config missing", "key", "timeout", "using_default", 30)
 slog.Error("db failed", "err", err, "retry", 3)
 ```
 
-### JSON Handler（生產環境必備）
+### JSON Handler（需要逐行 JSON 時）
 
 ```go
 func main() {
@@ -472,26 +472,28 @@ func logFromCtx(ctx context.Context) *slog.Logger {
 
 ## 亂數產生 `math/rand/v2` (Go 1.22+)
 
-Go 1.22 引入了全新的 `math/rand/v2`，解決了舊版 `math/rand` 的多項痛點（例如需要手動 Seed、效能瓶頸、以及過時的演算法）。
+Go 1.22 加入 `math/rand/v2`，提供新的 API 與可明確選擇的亂數產生器。舊版 `math/rand` 的全域產生器從 Go 1.20 起也會自動初始化；Go 1.24 起，主程式採用 `go 1.24` 以上的預設行為時，套件層級的 `rand.Seed` 不再改變序列；若使用較舊的模組版本設定或覆寫 `GODEBUG=randseednop=0`，可能仍保留舊行為。
 
 ### 新版用法 (推薦)
 
 ```go
 import "math/rand/v2"
 
-// 直接使用全域函式，不需再手動呼叫 rand.Seed()
+// 一般用途直接使用全域函式；可重現測試請建立區域產生器。
 n := rand.IntN(100)        // 產生 0 ~ 99 的整數
-f := rand.Float64()        // 產生 0.0 ~ 1.0 的浮點數
+f := rand.Float64()        // 產生 [0.0, 1.0) 的浮點數
 ```
 
 ### 新舊版比較
 
 | 比較點 | 舊版 `math/rand` | 新版 `math/rand/v2` |
 |---|---|---|
-| 初始化 | 必須 `rand.Seed(time.Now().UnixNano())` | **全自動 Seed**，開箱即用 |
-| 效能與演算法 | 較舊的 Mitchell & Reeds LFSR | **ChaCha8 / PCG**，更快更安全 |
+| 全域初始化 | Go 1.20 起預設自動；更早版本等同固定 `Seed(1)` | 自動初始化，沒有套件層級的 `Seed` |
+| 要重現同一序列 | `rand.New(rand.NewSource(seed))` | 例如 `rand.New(rand.NewPCG(42, 7))`；也可用 `NewChaCha8` |
 | 函式命名 | `rand.Intn(100)` | `rand.IntN(100)` (遵守 Go 命名慣例) |
-| 全域鎖問題 | 高併發下會有 mutex 競爭 | 改進的併發效能 |
+| 併發使用 | 全域函式可由多個 goroutine 呼叫；區域產生器不要無同步共享 | 同左；實際效能以工作負載量測 |
+
+參考：[Go 官方 v2 設計說明](https://go.dev/blog/randv2)、[v1 Seed 版本行為](https://pkg.go.dev/math/rand#Seed)、[v2 API](https://pkg.go.dev/math/rand/v2)。
 
 > ⚠️ **安全警告**：不管是 v1 還是 v2，`math/rand` 都**不是**密碼學安全的！若要產生密碼、Token 或加解密用的隨機數，請務必使用 `crypto/rand`。
 

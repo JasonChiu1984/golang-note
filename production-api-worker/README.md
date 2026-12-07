@@ -1,5 +1,7 @@
 # production-api-worker
 
+這個獨立的 production 模組需要 **Go 1.26.11 以上**；Docker builder 固定使用 Go 1.26.11。根目錄的教學範例仍保留 Go 1.22 語言相容基準。佈署前請用 `govulncheck ./...` 重掃目前的官方弱點資料庫。
+
 這是圖解筆記3的可執行 production 範例，示範一個 API + worker 系統如何串起：
 
 - HTTP API：`POST /jobs`、`GET /jobs/{id}`、`GET /metrics`
