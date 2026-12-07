@@ -440,6 +440,42 @@ done:
 	MOVQ AX, ret+24(FP)
 	RET</code></pre>
 
+      <div class="code-title"><span>internal/compute/score_test.go</span><button class="copy-btn" data-copy="score-test">複製</button></div>
+      <pre id="score-test"><code>package compute
+
+import "testing"
+
+func TestScore(t *testing.T) {
+	cases := []struct {
+		name   string
+		values []uint64
+		want   uint64
+	}{
+		{name: "empty", values: nil, want: 0},
+		{name: "small", values: []uint64{1, 2, 3, 4, 5}, want: 15},
+		{name: "overflow", values: []uint64{^uint64(0), 1}, want: 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Score(tc.values); got != tc.want {
+				t.Fatalf("Score()=%d want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+func BenchmarkScore(b *testing.B) {
+	values := make([]uint64, 4096)
+	for i := range values {
+		values[i] = uint64(i + 1)
+	}
+	b.ReportAllocs()
+	b.ResetTimer() // 不把建立輸入資料算進單次操作。
+	for i := 0; i < b.N; i++ {
+		_ = Score(values)
+	}
+}</code></pre>
+
       <div class="code-title"><span>internal/api/handler.go</span><button class="copy-btn" data-copy="handler-go">複製</button></div>
       <pre id="handler-go"><code>package api
 
@@ -482,6 +518,33 @@ func NewHandler(timeout time.Duration) http.Handler {
 		_ = json.NewEncoder(w).Encode(ScoreResponse{Score: compute.Score(input.Values)})
 	})
 	return mux
+}</code></pre>
+
+      <div class="code-title"><span>internal/api/handler_test.go</span><button class="copy-btn" data-copy="handler-test">複製</button></div>
+      <pre id="handler-test"><code>package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestScoreEndpoint(t *testing.T) {
+	handler := NewHandler(2 * time.Second)
+	request := httptest.NewRequest(http.MethodPost, "/score", strings.NewReader(`{"values":[1,2,3,4,5]}`))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("unexpected response: %d %s", response.Code, response.Body.String())
+	}
+	var result ScoreResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &amp;result); err != nil || result.Score != 15 {
+		t.Fatalf("score = %d, err = %v", result.Score, err)
+	}
 }</code></pre>
 
       <div class="code-title"><span>cmd/server/main.go</span><button class="copy-btn" data-copy="main-go">複製</button></div>
@@ -555,8 +618,16 @@ GOARCH="${GOARCH:-$(go env GOARCH)}"
 
 echo "toolchain: $(go version)"
 echo "target: ${GOOS}/${GOARCH}"
-go test ./internal/compute -run TestScore -count=1
-go tool compile -S internal/compute/score_generic.go | sed -n '1,120p'</code></pre>
+# 在目標 OS／架構的原生 runner 執行。
+go test ./internal/compute -run '^TestScore$' -count=1 -v
+if [ "$GOARCH" = amd64 ]; then
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  go test -c -o "$tmp/compute.test" ./internal/compute
+  go tool objdump -s 'compute\.score' "$tmp/compute.test"
+else
+  go list -f '{{.GoFiles}} {{.SFiles}}' ./internal/compute
+fi</code></pre>
 
       <div class="code-title"><span>scripts/smoke.sh</span><button class="copy-btn" data-copy="smoke-sh">複製</button></div>
       <pre id="smoke-sh"><code>#!/usr/bin/env sh
@@ -578,10 +649,10 @@ curl -sS -X POST http://127.0.0.1:8080/score \
         <table>
           <thead><tr><th>驗證項</th><th>指令</th><th>通過條件</th></tr></thead>
           <tbody>
-            <tr><td>Unit test</td><td>`go test ./... -count=1`</td><td>API、compute、fallback tests 全部通過。</td></tr>
-            <tr><td>Race detector</td><td>`go test -race ./...`</td><td>HTTP handler 與 service 狀態沒有 data race。</td></tr>
-            <tr><td>Benchmark</td><td>`go test ./internal/compute -bench=. -benchmem -count=10`</td><td>比較 assembly 與 pure Go；記錄 CPU、Go version、GOARCH。</td></tr>
-            <tr><td>Disassembly</td><td>`go tool objdump -s 'score' ./bin/server`</td><td>可看到目標 symbol，並確認 release build 確實包含 assembly path。</td></tr>
+            <tr><td>Unit test</td><td>`go test ./... -count=1`</td><td>在原生 amd64 與 ARM64 分別執行。應看到 <code>TestScore</code>、<code>TestScoreEndpoint</code> 通過；<code>[no test files]</code> 不算通過。</td></tr>
+            <tr><td>Race detector</td><td>`go test -race ./...`</td><td>檢查測試實際走到的 handler 與計算路徑；不是所有執行情境都無資料競爭的證明。</td></tr>
+            <tr><td>Benchmark</td><td>`go test ./internal/compute -bench=. -benchmem -count=10`</td><td>量測目前架構選用的路徑；要比較兩個實作，須在同一硬體與工具鏈上測量，不直接比較不同架構的數字。</td></tr>
+            <tr><td>Disassembly</td><td>原生 amd64：<code>sh scripts/inspect-asm.sh</code></td><td>確認測試程式包含 <code>compute.score</code> 的組合語言符號；正式成品需另行驗證。</td></tr>
             <tr><td>Smoke test</td><td>`curl -X POST /score`</td><td>回傳 `{"score":15}` 這類穩定 JSON。</td></tr>
           </tbody>
         </table>
@@ -606,7 +677,7 @@ curl -sS -X POST http://127.0.0.1:8080/score \
             <tr><td>`missing function body`</td><td>Go declaration 找不到對應 `.s` 實作，或 build tag 沒套上。</td><td>確認 `score_amd64.go` 與 `score_amd64.s` 都有 `//go:build amd64`。</td></tr>
             <tr><td>`relocation target not defined`</td><td>symbol 名稱不一致。</td><td>同 package 內使用 `TEXT ·score(SB)`，注意中間是 middle dot。</td></tr>
             <tr><td>結果錯誤但不 panic</td><td>slice header offset、return offset 或 register 使用錯誤。</td><td>先用小輸入建立 table tests，再加 fuzz / property tests。</td></tr>
-            <tr><td>非 amd64 build 失敗</td><td>沒有 fallback 或 build constraint 錯誤。</td><td>保留 <code>score_generic.go</code>。跨架構先用 <code>CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go test -c -o compute-linux-arm64.test ./internal/compute</code> 驗證編譯；在原生 ARM64 runner 執行 <code>go test ./... -count=1</code> 驗證行為。若遇 <code>exec format error</code>，先確認測試檔能否在該主機執行。</td></tr>
+            <tr><td>非 amd64 build 失敗</td><td>沒有 fallback 或 build constraint 錯誤。</td><td>保留 <code>score_generic.go</code>。跨架構先用 <code>CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go test -c -o compute-linux-arm64.test ./internal/compute</code> 驗證編譯，並以 <code>test -s compute-linux-arm64.test</code> 確認成品存在；在原生 ARM64 runner 執行 <code>go test ./... -count=1</code> 驗證行為。若遇 <code>exec format error</code>，先確認測試檔能否在該主機執行。</td></tr>
             <tr><td>效能沒有變快</td><td>瓶頸不在該 loop，或 Go compiler 已足夠最佳化。</td><td>用 pprof 找真正 hot path；不要憑直覺保留 assembly。</td></tr>
           </tbody>
         </table>

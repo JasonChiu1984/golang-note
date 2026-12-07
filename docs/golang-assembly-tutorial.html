@@ -391,6 +391,7 @@ func BenchmarkScore(b *testing.B) {
 		values[i] = uint64(i + 1)
 	}
 	b.ReportAllocs()
+	b.ResetTimer() // 不把建立輸入資料算進單次操作。
 	for i := 0; i < b.N; i++ {
 		_ = Score(values)
 	}
