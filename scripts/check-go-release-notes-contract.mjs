@@ -171,6 +171,15 @@ for (const minor of releaseMinors) {
     missing.push(`${rootFile} missing official Go release note URL`);
   }
 
+  if (minor === 26 || minor === 27) {
+    const nav = /<nav\b[^>]*>([\s\S]*?)<\/nav>/.exec(rootText)?.[1] ?? "";
+    const targets = [...nav.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]);
+    const sections = [...rootText.matchAll(/<section id="([^"]+)"/g)].map((match) => match[1]);
+    if (targets.join(",") !== sections.join(",") || new Set(targets).size !== targets.length) {
+      missing.push(`${rootFile} release menu must link every section once in reading order`);
+    }
+  }
+
   const rootHash = createHash("sha256").update(normalizePublishedReleaseNote(rootText)).digest("hex");
   const docsHash = createHash("sha256").update(normalizePublishedReleaseNote(readFileSync(docsFile, "utf8"))).digest("hex");
   if (rootHash !== docsHash) {

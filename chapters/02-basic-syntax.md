@@ -21,7 +21,7 @@ score, passed := 95, true
 
 ## 資料型別定義與長度
 
-Go 的型別系統是靜態、強型別的。以下是所有內建型別及其記憶體大小。
+Go 採靜態型別。下面列出常見型別的大小；表中的多字組表示法以官方 Go 工具鏈（gc）的 64 位元目標為例，不是語言規格保證的跨平台布局。
 
 ### 整數型別
 
@@ -58,7 +58,7 @@ Go 的型別系統是靜態、強型別的。以下是所有內建型別及其�
 | 型別 | 大小 (bytes) | 說明 |
 |---|---:|---|
 | `bool` | 1 | `true` 或 `false` |
-| `string` | 16 | header（pointer 8 + length 8），實際字串資料在 heap |
+| `string` | 16 | gc 的字串值包含資料指標和位元組長度，不含字串內容。字串常值的內容可放在唯讀區，不一定在堆積（heap）。 |
 
 ### 別名型別
 
@@ -69,26 +69,41 @@ Go 的型別系統是靜態、強型別的。以下是所有內建型別及其�
 
 ### 複合型別的記憶體結構
 
-| 型別 | Header 大小 (bytes) | 說明 |
+下表是 `unsafe.Sizeof` 可觀察到的**值本身**大小，不是總占用量：不含被引用的底層陣列、map 內容、通道緩衝區、介面的動態值或閉包捕獲的資料。
+
+| 型別 | 值本身大小 (bytes，64 位元 gc) | 說明 |
 |---|---:|---|
 | `slice` | 24 | pointer(8) + length(8) + capacity(8) |
-| `map` | 8 | pointer to hash table |
+| `map` | 8 | 參照 map 的執行期結構 |
 | `channel` | 8 | pointer to channel struct |
-| `interface` | 16 | type pointer(8) + data pointer(8) |
-| `func` | 8 | pointer to function |
+| `interface` | 16 | 型別相關資訊與資料各一個機器字組 |
+| `func` | 8 | 函式值的表示，不等於只有程式碼位址 |
 | `pointer` | 8 | 64 位元系統上的位址 |
 
 > **工程經驗**：日常開發用 `int` 和 `float64` 就好。只有在效能敏感（如大量資料陣列）、網路協議解析、或嵌入式系統才需要指定精確位元數的型別。
 
 ```go
-// 查看型別大小
-import "unsafe"
+package main
 
-fmt.Println(unsafe.Sizeof(int(0)))       // 8（64 位元系統）
-fmt.Println(unsafe.Sizeof(float64(0)))   // 8
-fmt.Println(unsafe.Sizeof(""))           // 16（string header）
-fmt.Println(unsafe.Sizeof([]int{}))      // 24（slice header）
+import (
+	"fmt"
+	"runtime"
+	"unicode/utf8"
+	"unsafe"
+)
+
+func main() {
+	s := "台灣"
+	fmt.Printf("%s: int=%d string=%d []int=%d\n", runtime.GOARCH,
+		unsafe.Sizeof(int(0)), unsafe.Sizeof(s), unsafe.Sizeof([]int(nil)))
+	fmt.Printf("len=%d runes=%d\n", len(s), utf8.RuneCountInString(s))
+	// gc linux/amd64：int=8 string=16 []int=24
+	// gc linux/386：int=4 string=8 []int=12
+	// 兩者的 "台灣" 均是 6 個 UTF-8 位元組、2 個 Unicode 碼點。
+}
 ```
+
+規格與 API：[Go 字串型別](https://go.dev/ref/spec#String_types)、[`unsafe.Sizeof`](https://pkg.go.dev/unsafe#Sizeof)。
 
 ## 零值
 
