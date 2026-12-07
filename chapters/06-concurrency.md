@@ -435,7 +435,7 @@ Go 1.25 導入容器感知的 `GOMAXPROCS`。在 Linux 啟用時，runtime 會�
 | 同一工具鏈，主模組仍宣告 `go 1.24` 或更早 | 相容預設為 `containermaxprocs=0`、`updatemaxprocs=0`。單純換新版編譯器重編，不會自動啟用這兩項行為。 |
 | 已用環境變數或 `runtime.GOMAXPROCS(n)` 明確指定正值 | 手動值會停用自動更新。Go 1.25+ 可用 `runtime.SetDefaultGOMAXPROCS()` 回到 runtime 預設規則；`GODEBUG` 的開關仍適用。 |
 
-本庫根目錄與 `production-api-worker` 的 `go.mod` 都宣告 `go 1.22`；`examples/go127` 則宣告 `go 1.27.0`。不要把後者的預設套到前兩個專案，也不必為了驗證行為就先改 Dockerfile 或升版。
+本庫根目錄的 `go.mod` 仍宣告 `go 1.22`；`production-api-worker` 為取得修補後的依賴，獨立宣告 `go 1.26.11`，其 Docker builder 也以 Go 1.26.11 建置；`examples/go127` 宣告 `go 1.27.0`。判斷容器感知預設時，請看各自的主模組版本，不要只看建置工具鏈。
 
 可從本庫根目錄檢查教學執行檔的編譯期預設，再到實際部署環境核對環境覆寫、CPU quota 與執行時設定：
 
