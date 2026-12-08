@@ -385,6 +385,9 @@ func TestScore(t *testing.T) {
 	}
 }
 
+// Leave the result observable, including when the pure-Go fallback is inlined.
+var benchmarkScoreResult uint64
+
 func BenchmarkScore(b *testing.B) {
 	values := make([]uint64, 4096)
 	for i := range values {
@@ -393,9 +396,15 @@ func BenchmarkScore(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer() // 不把建立輸入資料算進單次操作。
 	for i := 0; i < b.N; i++ {
-		_ = Score(values)
+		benchmarkScoreResult = Score(values)
+	}
+	b.StopTimer()
+	const want = uint64(8_390_656) // 1 + 2 + ... + 4096
+	if benchmarkScoreResult != want {
+		b.Fatalf(&quot;Score()=%d want %d&quot;, benchmarkScoreResult, want)
 	}
 }</code></pre>
+      <p>不要在計時迴圈丟棄 <code>Score</code> 的結果。純 Go fallback 若被內聯，編譯器可能省略載入與加總，卻仍保留迴圈計數；amd64 的組合語言呼叫則可能照常執行。範例每次把結果寫入套件變數（計時包括這次寫入），停止計時後驗證加總值 8,390,656，並保留 Go 1.22 相容性。Go 1.24 起也可參考 <a href="https://go.dev/blog/testing-b-loop"><code>b.Loop()</code></a>。若要比較實作效能，請用相同硬體、工具鏈與輸入重測；交叉編譯或反組譯不是原生效能結果。</p>
     </section>
 
     <section id="verification">
