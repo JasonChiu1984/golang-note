@@ -14,15 +14,18 @@ func run(iterations int) uint64 {
 	return acc
 }
 
+// Keep the result observable even when run is inlined (including Go 1.22).
+var benchmarkResult uint64
+
 func BenchmarkRun(b *testing.B) {
 	for i := 0; i < b.N; i++ {
-		_ = run(iterations)
+		benchmarkResult = run(iterations)
 	}
 }
 
 func TestRunIsStable(t *testing.T) {
 	got := run(1024)
-	if got == 0 {
-		t.Fatal("run returned zero")
+	if want := uint64(4464862396632844587); got != want {
+		t.Fatalf("run(1024) = %d, want %d", got, want)
 	}
 }

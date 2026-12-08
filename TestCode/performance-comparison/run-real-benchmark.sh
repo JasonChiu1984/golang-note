@@ -254,12 +254,14 @@ cat >"$REPORT_FILE" <<REPORT
 
 ## CPU 語言結果摘要
 
+C 使用程序 CPU 時間；Go 與 Python 使用經過時間。僅列同時計時方式的 C O2 / O3 倍率，不混算跨語言倍率。
+
 | 語言 / 模式 | 實測結果 | 換算秒數 | 相對於 C O2 |
 |---|---:|---:|---:|
 | C \`$C_FLAGS_O2\` | \`${c_o2_result:-未取得}\` | ${c_o2_seconds:-n/a} | 1.00x |
 | C \`$C_FLAGS_O3\` | \`${c_o3_result:-未取得}\` | ${c_o3_seconds:-n/a} | $(format_ratio "$c_o2_seconds" "$c_o3_seconds") |
-| Go benchmark | \`${go_result:-未取得}\` | ${go_seconds:-n/a} | $(format_ratio "$c_o2_seconds" "$go_seconds") |
-| Python | \`${python_result:-未取得}\` | ${python_seconds:-n/a} | $(format_ratio "$c_o2_seconds" "$python_seconds") |
+| Go benchmark | \`${go_result:-未取得}\` | ${go_seconds:-n/a} | 不適用 |
+| Python | \`${python_result:-未取得}\` | ${python_seconds:-n/a} | 不適用 |
 
 ## GPU 比較結果摘要
 

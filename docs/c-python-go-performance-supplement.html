@@ -129,6 +129,12 @@
     th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
     th { background: #eef4fb; color: #243244; font-size: .9rem; }
     tr:last-child td { border-bottom: 0; }
+    .c-cpu-chart { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+    .c-cpu-chart figcaption { margin-bottom: 8px; }
+    .c-cpu-row { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 8px; align-items: center; padding: 4px 0; font-variant-numeric: tabular-nums; }
+    .c-cpu-track, .c-cpu-bar { display: block; height: 12px; border-radius: 4px; }
+    .c-cpu-track { background: #e2e8f0; }
+    .c-cpu-bar { background: #0f766e; }
     .flow-wrap { overflow-x: auto; }
     .diagram { width: 100%; min-width: 860px; height: auto; display: block; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
     .note {
@@ -719,48 +725,12 @@ GPU_ELEMENTS=1048576 GPU_ROUNDS=128 /tmp/bench-gpu-metal
         </table>
       </div>
 
-      <div class="flow-wrap" style="margin-top:12px">
-        <svg class="diagram" viewBox="0 0 1080 520" role="img" aria-label="C Python Go 真實效能測試圖表" aria-describedby="real-benchmark-desc">
-          <desc id="real-benchmark-desc">以 Apple M1 Max 本機測試結果呈現 C O2、C O3、Go benchmark 與 Python 的 CPU-bound workload 時間比較。</desc>
-          <rect x="0" y="0" width="1080" height="520" fill="#fff"></rect>
-          <text x="40" y="44" font-size="24" font-weight="800" fill="#17202a">真實 CPU 語言測試結果</text>
-          <text x="40" y="72" font-size="14" fill="#5b6675">資料來源：測試報告/2026-05-13-221043-C-Python-Go-GPU-真實效能測試報告.md；時間單位為秒，Go 使用第一筆 ns/op 換算。</text>
-
-          <g transform="translate(40 112)">
-            <text x="0" y="0" font-size="18" font-weight="800" fill="#243244">執行時間（秒）</text>
-            <text x="0" y="26" font-size="13" fill="#5b6675">Python 以完整比例呈現；C / Go 因遠小於 Python，另於右側放大區呈現。</text>
-
-            <text x="0" y="74" font-size="14" font-weight="800" fill="#15803d">Go</text>
-            <rect x="120" y="56" width="3" height="26" rx="3" fill="#2563eb"></rect>
-            <text x="138" y="74" font-size="13" fill="#17202a">0.016768s</text>
-
-            <text x="0" y="122" font-size="14" font-weight="800" fill="#0f766e">C -O3</text>
-            <rect x="120" y="104" width="9" height="26" rx="3" fill="#0f766e"></rect>
-            <text x="144" y="122" font-size="13" fill="#17202a">0.097833s</text>
-
-            <text x="0" y="170" font-size="14" font-weight="800" fill="#15803d">C -O2</text>
-            <rect x="120" y="152" width="10" height="26" rx="3" fill="#15803d"></rect>
-            <text x="145" y="170" font-size="13" fill="#17202a">0.102259s</text>
-
-            <text x="0" y="218" font-size="14" font-weight="800" fill="#b45309">Python</text>
-            <rect x="120" y="200" width="820" height="26" rx="3" fill="#b45309"></rect>
-            <text x="956" y="218" font-size="13" fill="#17202a">8.893503s</text>
-          </g>
-
-          <g transform="translate(40 380)">
-            <text x="0" y="0" font-size="18" font-weight="800" fill="#243244">低延遲區放大（只看 C / Go）</text>
-            <text x="0" y="44" font-size="14" font-weight="800" fill="#2563eb">Go</text>
-            <rect x="120" y="27" width="134" height="24" rx="3" fill="#2563eb"></rect>
-            <text x="272" y="44" font-size="13" fill="#17202a">0.016768s</text>
-            <text x="0" y="88" font-size="14" font-weight="800" fill="#0f766e">C -O3</text>
-            <rect x="120" y="71" width="784" height="24" rx="3" fill="#0f766e"></rect>
-            <text x="920" y="88" font-size="13" fill="#17202a">0.097833s</text>
-            <text x="0" y="132" font-size="14" font-weight="800" fill="#15803d">C -O2</text>
-            <rect x="120" y="115" width="820" height="24" rx="3" fill="#15803d"></rect>
-            <text x="955" y="132" font-size="13" fill="#17202a">0.102259s</text>
-          </g>
-        </svg>
-      </div>
+      <p class="note">下方保留舊報告的原始值。舊 Go 範例丟棄了 checksum，編譯器可能省掉雜湊運算，因此不列入效能比較。新版會保留結果，Apple M1 Max 的新數字仍需原機重跑。C 量程序 CPU 時間，Go 與 Python 量經過時間，不能混算跨語言倍率。<a href="https://go.dev/blog/testing-b-loop">Go 官方基準測試說明</a></p>
+      <figure class="c-cpu-chart" aria-labelledby="real-benchmark-desc">
+        <figcaption id="real-benchmark-desc"><strong>C 最佳化設定比較</strong><br>Apple M1 Max，2026-05-13 歷史紀錄。程序 CPU 時間（秒），共同尺度 0 至 0.110 秒。</figcaption>
+        <div class="c-cpu-row"><span>C -O2</span><span class="c-cpu-track" aria-hidden="true"><span class="c-cpu-bar" style="width:92.962727%"></span></span><span>0.102259 s</span></div>
+        <div class="c-cpu-row"><span>C -O3</span><span class="c-cpu-track" aria-hidden="true"><span class="c-cpu-bar" style="width:88.939091%"></span></span><span>0.097833 s</span></div>
+      </figure>
 
       <div class="table-wrap" style="margin-top:12px">
         <table>
@@ -768,8 +738,8 @@ GPU_ELEMENTS=1048576 GPU_ROUNDS=128 /tmp/bench-gpu-metal
           <tbody>
             <tr><td>C <code>-O2</code></td><td><code>language=C iterations=50000000 result=3753003574976412281 seconds=0.102259</code></td><td>0.102259</td><td>1.00x</td><td>CPU sequential baseline。</td></tr>
             <tr><td>C <code>-O3</code></td><td><code>language=C iterations=50000000 result=3753003574976412281 seconds=0.097833</code></td><td>0.097833</td><td>0.96x</td><td>同 workload 下本輪略快於 <code>-O2</code>。</td></tr>
-            <tr><td>Go benchmark</td><td><code>BenchmarkRun-10 72 16767903 ns/op 0 B/op 0 allocs/op</code></td><td>0.016768</td><td>0.16x</td><td>此數字來自 Go benchmark 單次 operation 的第一筆輸出，不等同整體服務吞吐。</td></tr>
-            <tr><td>Python</td><td><code>language=Python iterations=50000000 result=3753003574976412281 seconds=8.893503</code></td><td>8.893503</td><td>86.97x</td><td>純 CPython loop 成本高；資料分析場景通常應用 vectorization 或 native extension。</td></tr>
+            <tr><td>Go benchmark</td><td><code>BenchmarkRun-10 72 16767903 ns/op 0 B/op 0 allocs/op</code></td><td>0.016768（舊）</td><td>不適用</td><td>原始紀錄，雜湊運算未驗證完整執行。</td></tr>
+            <tr><td>Python</td><td><code>language=Python iterations=50000000 result=3753003574976412281 seconds=8.893503</code></td><td>8.893503</td><td>不適用</td><td>純 CPython loop 成本高；資料分析場景通常應用 vectorization 或 native extension。</td></tr>
           </tbody>
         </table>
       </div>

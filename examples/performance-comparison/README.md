@@ -27,6 +27,12 @@ swiftc -O -module-cache-path /tmp/golang-perf-module-cache \
 GPU_ELEMENTS=1048576 GPU_ROUNDS=128 /tmp/bench-gpu-metal
 ```
 
+## 計時與校驗
+
+Go 把每輪回傳的 checksum 寫到套件層級變數，避免編譯器將未使用的運算刪除；同時保留 Go 1.22 的支援。Go 1.24 起可參考 [testing.B.Loop](https://go.dev/blog/testing-b-loop)。舊版丟棄回傳值的 Go 紀錄不可用來換算相對效能。
+
+C 的 `clock()` 量程序 CPU 時間；Go benchmark 和 Python 的 `perf_counter()` 量經過時間。若要比較跨語言倍率，請先統一計時方式與起訖範圍，並核對相同輸入的 checksum。不要直接用本範例混合計時的秒數算倍率。
+
 ## 正式測試程式
 
 若需要產出含 CPU、GPU、OS、compiler、flags、Go/Python/Swift 版本、資料量與 raw output 的正式報告，請從 repo root 執行：
