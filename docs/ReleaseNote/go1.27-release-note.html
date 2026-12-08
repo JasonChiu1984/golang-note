@@ -196,7 +196,7 @@
       <div class="section-head"><h2>條列式表格分析：移除 / 棄用 / 相容性異動列表</h2><p>列出本版本升級時需要特別確認的相容性、預設行為、安全或平台風險。</p></div>
       <div class="table-wrap"><table><thead><tr><th>分類</th><th>項目</th><th>狀態</th><th>影響</th><th>替代方式 / 建議</th></tr></thead><tbody><tr><td>Language</td><td>interface methods</td><td>限制保留</td><td>泛型方法不代表介面可有泛型方法。</td><td>不要把不合法介面宣告寫成可執行範例。</td></tr>
 <tr><td>JSON</td><td>v1/v2 migration</td><td>契約差異</td><td>v1 繼續受支援；v2 預設值、tag 與 experiment 期間 API 有變動。</td><td>比對 JSON 契約，不依賴完整錯誤字串。</td></tr>
-<tr><td>Runtime</td><td>asynctimerchan removed</td><td>舊模式移除</td><td>timer channel 一律同步；宣告舊 GODEBUG 值可能無法 build。</td><td>檢查 go.mod godebug、//go:debug、部署環境。</td></tr>
+<tr><td>Runtime</td><td>asynctimerchan removed</td><td>舊模式移除</td><td>依 <a href="https://go.dev/doc/go1.27">Go 1.27 發行說明</a>，<code>time</code> 的 timer channel 一律同步。Go 1.27.4 實測：<code>go.mod</code> 或 <code>//go:debug</code> 指定舊值 <code>1</code>／<code>2</code> 時無法建置；若只在部署環境設 <code>GODEBUG=asynctimerchan=1</code> 或 <code>=2</code>，即使建置成功，執行檔仍在啟動時報錯退出。未設定或值為 <code>0</code> 時可啟動，timer／ticker channel 容量皆為 0。</td><td>移除舊值，並以實際部署環境啟動新執行檔驗證；建置通過不等於可啟動。</td></tr>
 <tr><td>Ports</td><td>macOS 13+</td><td>最低平台更新</td><td>macOS 12 及更早版本不再受支援。</td><td>升級 runner 與部署 OS。</td></tr></tbody></table></div>
     </section>
     <section id="commands">
