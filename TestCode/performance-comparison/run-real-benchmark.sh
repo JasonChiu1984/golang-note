@@ -270,10 +270,12 @@ C 使用程序 CPU 時間；Go 與 Python 使用經過時間。僅列同時計�
 | GPU benchmark 狀態 | $gpu_status |
 | GPU 實測結果 | \`${gpu_result:-未取得，請查看 gpu-metal-run.txt}\` |
 | CPU data-parallel baseline | ${gpu_cpu_seconds:-n/a} 秒 |
-| GPU kernel elapsed | ${gpu_kernel_seconds:-n/a} 秒 |
-| GPU total elapsed | ${gpu_total_seconds:-n/a} 秒 |
-| GPU kernel speedup vs CPU baseline | $(format_speedup "$gpu_cpu_seconds" "$gpu_kernel_seconds") |
-| GPU total speedup vs CPU baseline | $(format_speedup "$gpu_cpu_seconds" "$gpu_total_seconds") |
+| GPU 提交至完成（主機計時） | ${gpu_kernel_seconds:-n/a} 秒 |
+| GPU 路徑總耗時（含回讀與 checksum） | ${gpu_total_seconds:-n/a} 秒 |
+| CPU 基準 ÷ GPU 提交至完成 | $(format_speedup "$gpu_cpu_seconds" "$gpu_kernel_seconds") |
+| CPU 基準 ÷ GPU 路徑總耗時 | $(format_speedup "$gpu_cpu_seconds" "$gpu_total_seconds") |
+
+歷史欄位 gpu_kernel_seconds 由主機時鐘從 dispatch 前量到 waitUntilCompleted 返回，不是純 GPU 執行時間。gpu_total_seconds 包含命令編碼、提交、等待、共享緩衝區回讀及 checksum，不含前置編譯、管線建立與緩衝區配置。GPU 執行命令緩衝區的時間要另量 Metal 的 gpuEndTime − gpuStartTime。
 
 GPU baseline 與既有 C / Go / Python CPU loop 的演算法形態不同：GPU 測的是可平行拆分的 vector workload，CPU 語言比較測的是 sequential hash loop。正式工程判斷應依實際 workload 重新設計 benchmark。
 
