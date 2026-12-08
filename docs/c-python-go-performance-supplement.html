@@ -720,7 +720,7 @@ GPU_ELEMENTS=1048576 GPU_ROUNDS=128 /tmp/bench-gpu-metal
             <tr><td>Swift / Metal</td><td><code>Apple Swift 6.2.3</code> + Metal framework</td><td>GPU benchmark 使用 runtime compile 的 Metal kernel。</td></tr>
             <tr><td>CPU 資料量</td><td><code>iterations=50000000</code></td><td>固定 sequential workload，避免小樣本被啟動成本主導。</td></tr>
             <tr><td>GPU 資料量</td><td><code>elements=1048576 rounds=128</code></td><td>GPU workload 是 data-parallel hash，不可直接和 sequential CPU loop 混比。</td></tr>
-            <tr><td>報告檔</td><td><a href="../測試報告/2026-05-13-221043-C-Python-Go-GPU-真實效能測試報告.md">Markdown 真實測試報告</a></td><td>保留完整文字報告，可作為交付附件。</td></tr>
+            <tr><td>報告檔</td><td><a href="https://github.com/JasonChiu1984/golang-note/blob/3f256672233b6a38671182b8f04ec6fbc3883960/%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A/2026-05-13-221043-C-Python-Go-GPU-%E7%9C%9F%E5%AF%A6%E6%95%88%E8%83%BD%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A.md" data-local-href="../測試報告/2026-05-13-221043-C-Python-Go-GPU-真實效能測試報告.md">Markdown 真實測試報告</a></td><td>保留完整文字報告，可作為交付附件。</td></tr>
           </tbody>
         </table>
       </div>
@@ -783,17 +783,17 @@ GPU_ELEMENTS=1048576 GPU_ROUNDS=128 /tmp/bench-gpu-metal
         <table>
           <thead><tr><th>Raw 檔案</th><th>內容</th><th>用途</th></tr></thead>
           <tbody>
-            <tr><td><a href="../測試報告/raw/2026-05-13-221043/environment.txt"><code>environment.txt</code></a></td><td>OS、CPU、GPU、核心數、root path、iterations</td><td>追溯測試環境。</td></tr>
-            <tr><td><a href="../測試報告/raw/2026-05-13-221043/gpu-system-profiler.txt"><code>gpu-system-profiler.txt</code></a></td><td>Apple M1 Max GPU、24 cores、Metal 4</td><td>確認 GPU hardware/runtime。</td></tr>
-            <tr><td><a href="../測試報告/raw/2026-05-13-221043/gpu-runtime-probe.txt"><code>gpu-runtime-probe.txt</code></a></td><td>Swift、Metal CLI、Python GPU package 探測</td><td>確認本輪 GPU stack 來源。</td></tr>
-            <tr><td><a href="../測試報告/raw/2026-05-13-221043/gpu-metal-run.txt"><code>gpu-metal-run.txt</code></a></td><td>Swift/Metal GPU stdout</td><td>保留 GPU benchmark 原文。</td></tr>
-            <tr><td><a href="../測試報告/raw/2026-05-13-221043/clang-version.txt"><code>clang-version.txt</code></a></td><td>Apple clang 版本</td><td>確認 C compiler 來源。</td></tr>
-            <tr><td><a href="../測試報告/raw/2026-05-13-221043/go-version.txt"><code>go-version.txt</code></a></td><td>Go version</td><td>確認 Go runtime / compiler 版本。</td></tr>
-            <tr><td><a href="../測試報告/raw/2026-05-13-221043/python-version.txt"><code>python-version.txt</code></a></td><td>Python version</td><td>確認 CPython 版本。</td></tr>
-            <tr><td><a href="../測試報告/raw/2026-05-13-221043/c-o2-run.txt"><code>c-o2-run.txt</code></a></td><td>C <code>-O2</code> stdout</td><td>保留基準結果。</td></tr>
-            <tr><td><a href="../測試報告/raw/2026-05-13-221043/c-o3-run.txt"><code>c-o3-run.txt</code></a></td><td>C <code>-O3</code> stdout</td><td>比較 compiler flags 差異。</td></tr>
-            <tr><td><a href="../測試報告/raw/2026-05-13-221043/go-bench.txt"><code>go-bench.txt</code></a></td><td><code>go test -bench=. -benchmem -count=5</code></td><td>保留 Go benchmark 原文。</td></tr>
-            <tr><td><a href="../測試報告/raw/2026-05-13-221043/python-run.txt"><code>python-run.txt</code></a></td><td>Python stdout</td><td>保留 interpreter 執行結果。</td></tr>
+            <tr><td><a href="https://github.com/JasonChiu1984/golang-note/blob/3f256672233b6a38671182b8f04ec6fbc3883960/%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A/raw/2026-05-13-221043/environment.txt" data-local-href="../測試報告/raw/2026-05-13-221043/environment.txt"><code>environment.txt</code></a></td><td>OS、CPU、GPU、核心數、root path、iterations</td><td>追溯測試環境。</td></tr>
+            <tr><td><a href="https://github.com/JasonChiu1984/golang-note/blob/3f256672233b6a38671182b8f04ec6fbc3883960/%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A/raw/2026-05-13-221043/gpu-system-profiler.txt" data-local-href="../測試報告/raw/2026-05-13-221043/gpu-system-profiler.txt"><code>gpu-system-profiler.txt</code></a></td><td>Apple M1 Max GPU、24 cores、Metal 4</td><td>確認 GPU hardware/runtime。</td></tr>
+            <tr><td><a href="https://github.com/JasonChiu1984/golang-note/blob/3f256672233b6a38671182b8f04ec6fbc3883960/%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A/raw/2026-05-13-221043/gpu-runtime-probe.txt" data-local-href="../測試報告/raw/2026-05-13-221043/gpu-runtime-probe.txt"><code>gpu-runtime-probe.txt</code></a></td><td>Swift、Metal CLI、Python GPU package 探測</td><td>確認本輪 GPU stack 來源。</td></tr>
+            <tr><td><a href="https://github.com/JasonChiu1984/golang-note/blob/3f256672233b6a38671182b8f04ec6fbc3883960/%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A/raw/2026-05-13-221043/gpu-metal-run.txt" data-local-href="../測試報告/raw/2026-05-13-221043/gpu-metal-run.txt"><code>gpu-metal-run.txt</code></a></td><td>Swift/Metal GPU stdout</td><td>保留 GPU benchmark 原文。</td></tr>
+            <tr><td><a href="https://github.com/JasonChiu1984/golang-note/blob/3f256672233b6a38671182b8f04ec6fbc3883960/%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A/raw/2026-05-13-221043/clang-version.txt" data-local-href="../測試報告/raw/2026-05-13-221043/clang-version.txt"><code>clang-version.txt</code></a></td><td>Apple clang 版本</td><td>確認 C compiler 來源。</td></tr>
+            <tr><td><a href="https://github.com/JasonChiu1984/golang-note/blob/3f256672233b6a38671182b8f04ec6fbc3883960/%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A/raw/2026-05-13-221043/go-version.txt" data-local-href="../測試報告/raw/2026-05-13-221043/go-version.txt"><code>go-version.txt</code></a></td><td>Go version</td><td>確認 Go runtime / compiler 版本。</td></tr>
+            <tr><td><a href="https://github.com/JasonChiu1984/golang-note/blob/3f256672233b6a38671182b8f04ec6fbc3883960/%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A/raw/2026-05-13-221043/python-version.txt" data-local-href="../測試報告/raw/2026-05-13-221043/python-version.txt"><code>python-version.txt</code></a></td><td>Python version</td><td>確認 CPython 版本。</td></tr>
+            <tr><td><a href="https://github.com/JasonChiu1984/golang-note/blob/3f256672233b6a38671182b8f04ec6fbc3883960/%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A/raw/2026-05-13-221043/c-o2-run.txt" data-local-href="../測試報告/raw/2026-05-13-221043/c-o2-run.txt"><code>c-o2-run.txt</code></a></td><td>C <code>-O2</code> stdout</td><td>保留基準結果。</td></tr>
+            <tr><td><a href="https://github.com/JasonChiu1984/golang-note/blob/3f256672233b6a38671182b8f04ec6fbc3883960/%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A/raw/2026-05-13-221043/c-o3-run.txt" data-local-href="../測試報告/raw/2026-05-13-221043/c-o3-run.txt"><code>c-o3-run.txt</code></a></td><td>C <code>-O3</code> stdout</td><td>比較 compiler flags 差異。</td></tr>
+            <tr><td><a href="https://github.com/JasonChiu1984/golang-note/blob/3f256672233b6a38671182b8f04ec6fbc3883960/%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A/raw/2026-05-13-221043/go-bench.txt" data-local-href="../測試報告/raw/2026-05-13-221043/go-bench.txt"><code>go-bench.txt</code></a></td><td><code>go test -bench=. -benchmem -count=5</code></td><td>保留 Go benchmark 原文。</td></tr>
+            <tr><td><a href="https://github.com/JasonChiu1984/golang-note/blob/3f256672233b6a38671182b8f04ec6fbc3883960/%E6%B8%AC%E8%A9%A6%E5%A0%B1%E5%91%8A/raw/2026-05-13-221043/python-run.txt" data-local-href="../測試報告/raw/2026-05-13-221043/python-run.txt"><code>python-run.txt</code></a></td><td>Python stdout</td><td>保留 interpreter 執行結果。</td></tr>
           </tbody>
         </table>
       </div>
@@ -838,6 +838,12 @@ GPU_ELEMENTS=1048576 GPU_ROUNDS=128 /tmp/bench-gpu-metal
     </section>
   </main>
   <script>
+    // Pages publishes docs/ only. A local checkout retains the sibling evidence folder.
+    if (location.protocol === 'file:') {
+      for (const link of document.querySelectorAll('a[data-local-href]')) {
+        link.setAttribute('href', link.dataset.localHref);
+      }
+    }
     (() => {
       const nav = document.querySelector(".toolbar");
       const measure = () => document.documentElement.style.setProperty("--toolbar-height", `${nav.offsetHeight}px`);
