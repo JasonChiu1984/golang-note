@@ -1008,6 +1008,8 @@ go test -ldflags=-linkmode=external ./...</code></pre>
     }
 
     function syntaxExamplePoint(category, title) {
+      if (title === "default 非阻塞") return "default 表示當下沒有可接收的值。已關閉且排空的 channel 仍可立即接收，但 ok 為 false；真正送入的 0 則是 ok 為 true。";
+      if (title === "select 等多事件") return "用 v, ok := <-ch 區分真實資料與關閉後的零值。已關閉的 channel 仍會先交付緩衝資料；排空後以 ok 為 false 結束。與 ctx.Done() 同時就緒時，select 不保證取消優先。";
       return `先看 ${title} 的資料流與錯誤路徑，再放進 ${category} 的實務場景。`;
     }
 
@@ -1114,7 +1116,7 @@ go test -ldflags=-linkmode=external ./...</code></pre>
           `defer fmt.Println("last")\ndefer fmt.Println("first")`,
           `outer:\nfor _, row := range rows {\n\tfor _, v := range row {\n\t\tif v == target { break outer }\n\t}\n}`,
           `select {\ncase <-time.After(time.Second):\n\treturn errors.New("timeout")\n}`,
-          `select {\ncase v := <-ch:\n\tfmt.Println(v)\ndefault:\n\tfmt.Println("not ready")\n}`,
+          `select {\ncase v, ok := <-ch:\n\tif !ok {\n\t\tfmt.Println("closed")\n\t\tbreak\n\t}\n\tfmt.Println(v)\ndefault:\n\tfmt.Println("not ready")\n}`,
           `if err != nil { return err }\nreturn nil`
         ],
         [
@@ -1256,7 +1258,7 @@ go test -ldflags=-linkmode=external ./...</code></pre>
           `jobs := make(chan Job, 10)`,
           `close(ch)`,
           `for v := range ch { fmt.Println(v) }`,
-          `select {\ncase v := <-ch:\n\tfmt.Println(v)\ncase <-ctx.Done():\n\treturn\n}`,
+          `select {\ncase v, ok := <-ch:\n\tif !ok {\n\t\tfmt.Println("closed")\n\t\treturn\n\t}\n\tfmt.Println(v)\ncase <-ctx.Done():\n\treturn\n}`,
           `ctx, cancel := context.WithTimeout(context.Background(), time.Second)\ndefer cancel()`,
           `ctx, cancel := context.WithCancel(context.Background())\ncancel()`,
           `for i := 0; i < workers; i++ { go worker(jobs) }`,
