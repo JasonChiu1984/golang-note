@@ -771,7 +771,7 @@ GPU_ELEMENTS=1048576 GPU_ROUNDS=128 /tmp/bench-gpu-metal
         <table>
           <thead><tr><th>GPU 項目</th><th>實測內容</th><th>工程解讀</th></tr></thead>
           <tbody>
-            <tr><td>GPU benchmark 狀態</td><td>通過</td><td>本輪在沙盒外執行 Metal device，checksum 一致。</td></tr>
+            <tr><td>GPU 歷史檢查</td><td>CPU／GPU 加總校驗值一致</td><td>原始紀錄只證明加總相同，未逐索引比對輸出。</td></tr>
             <tr><td>GPU 實測結果</td><td><code>language=SwiftMetal workload=parallel_hash elements=1048576 rounds=128 cpu_seconds=0.319504 gpu_kernel_seconds=0.007999 gpu_total_seconds=0.008889 status=ok gpu_device="Apple M1 Max"</code></td><td>歷史欄名 <code>gpu_kernel_seconds</code> 從 dispatch 前計到 <code>waitUntilCompleted()</code> 返回，不是純 GPU 執行時間。</td></tr>
             <tr><td>Python GPU runtime</td><td><code>torch=False</code>、<code>cupy=False</code>、<code>numba=False</code>、<code>tensorflow=False</code></td><td>本機未使用 Python GPU stack，本輪 GPU 由 Swift/Metal 實測。</td></tr>
             <tr><td>Metal 工具鏈</td><td><code>swiftc</code> 可用；<code>xcrun --find metal</code> 不可用</td><td>此 benchmark 使用 Metal runtime source compile，不依賴外部 <code>metal</code> CLI。</td></tr>
@@ -798,6 +798,7 @@ GPU_ELEMENTS=1048576 GPU_ROUNDS=128 /tmp/bench-gpu-metal
         </table>
       </div>
 
+      <p class="note"><strong>正確性檢查：</strong>此範例用 UInt64 加總校驗輸出。以 4 筆資料、128 輪的合成測試為例，交換索引 0 與 1 後，兩份資料加總仍都是 <code>0x3ad3ad931788a93d</code>，但兩筆位置已錯。若要驗收逐筆輸出，先確認 Metal 命令緩衝區為 <a href="https://developer.apple.com/documentation/metal/mtlcommandbufferstatus"><code>.completed</code></a>，再在計時區間外逐索引比對 CPU 參考值；<code>.error</code> 應記錄失敗，不採用該次結果。這是驗收建議，並非歷史實驗已做的檢查。</p>
       <p class="note">計時邊界：<code>gpu_total_seconds</code> 從建立命令緩衝區前計至共享緩衝區回讀及 checksum 完成，不含前置 Metal 編譯、管線建立和緩衝區配置。若要量 GPU 執行命令緩衝區的時間，另取 Metal 的 <a href="https://developer.apple.com/documentation/metal/mtlcommandbuffer/gpustarttime"><code>gpuEndTime - gpuStartTime</code></a>；歷史資料沒有這個量測值。</p>
       <p class="note">解讀限制：CPU 語言比較是 sequential CPU-bound microbenchmark；GPU 比較是 data-parallel microbenchmark。兩者可用來示範測試方法與報告格式，但不能直接代表 OPC UA、Modbus、BACnet、SCADA gateway 或任何 I/O-bound service 的正式效能結論。</p>
     </section>

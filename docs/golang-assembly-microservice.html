@@ -359,7 +359,7 @@ mkdir -p cmd/server internal/compute internal/api scripts</code></pre>
       <div class="section-head">
         <div>
           <h2>Configuration</h2>
-          <p>設定不要寫死在 handler。即使是 assembly demo，也應維持 production 微服務的 timeout 與 engine selection 邊界。</p>
+          <p>先區分可執行範例有實作的設定，以及正式服務可以另做的部署選項。</p>
         </div>
       </div>
       <div class="grid-2">
@@ -367,9 +367,9 @@ mkdir -p cmd/server internal/compute internal/api scripts</code></pre>
           <span class="badge">Env</span>
           <h3>服務設定</h3>
           <ul class="checklist">
-            <li>`PORT=8080`：HTTP listen port。</li>
-            <li>`REQUEST_TIMEOUT=2s`：單次計算 API 的 request timeout。</li>
-            <li>`ENGINE=auto|asm|go`：選擇 assembly、pure Go 或自動偵測。</li>
+            <li><code>PORT</code>：本例唯一讀取的環境變數，預設 <code>8080</code>。</li>
+            <li><code>REQUEST_TIMEOUT</code>：未實作。範例固定傳入 2 秒，只在開始加總前檢查 context，不能中斷已開始的加總。</li>
+            <li><code>ENGINE</code>：未實作。範例依編譯目標選擇組合語言或純 Go 實作，並非在執行期切換。</li>
           </ul>
         </article>
         <article class="warning">
@@ -554,6 +554,23 @@ func TestScoreEndpoint(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &amp;result); err != nil || result.Score != 15 {
 		t.Fatalf("score = %d, err = %v", result.Score, err)
 	}
+}
+
+func TestScoreEndpointExactJSONBytes(t *testing.T) {
+	handler := NewHandler(2 * time.Second)
+	for _, tc := range []struct{ input, want string }{
+		{`{"values":[9007199254740991]}`, `{"score":9007199254740991}`},
+		{`{"values":[9007199254740993]}`, `{"score":9007199254740993}`},
+		{`{"values":[18446744073709551615]}`, `{"score":18446744073709551615}`},
+		{`{"values":[18446744073709551615,1]}`, `{"score":0}`},
+	} {
+		response := httptest.NewRecorder()
+		request := httptest.NewRequest(http.MethodPost, "/score", strings.NewReader(tc.input))
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != tc.want {
+			t.Fatalf("input %s: got %d %q, want %s", tc.input, response.Code, response.Body.String(), tc.want)
+		}
+	}
 }</code></pre>
 
       <div class="code-title"><span>cmd/server/main.go</span><button class="copy-btn" data-copy="main-go">複製</button></div>
@@ -581,6 +598,15 @@ func main() {
 	log.Printf("listening on :%s", port)
 	log.Fatal(server.ListenAndServe())
 }</code></pre>
+      <h3 id="json-uint64">瀏覽器如何讀取 64 位整數</h3>
+      <p>Go 會精確送出 JSON 整數，但 JavaScript 的 <code>JSON.parse()</code> 預設以 <code>Number</code> 讀取。要跨 binary64 實作保證整數精確互通，請限制在 ±(2⁵³−1)；參見 <a href="https://www.rfc-editor.org/rfc/rfc8259.html#section-6">RFC 8259 §6</a>。既有 <code>/score</code> 維持 JSON 數字，加總仍依 <a href="https://go.dev/ref/spec#Integer_overflow">Go 的無號整數規則</a>對 2⁶⁴ 取餘數，不改既有端點的行為。</p>
+      <p>若新 API 需保留完整 <code>uint64</code>，將請求與回應中的計數值都定義為十進位字串，驗證只能含 ASCII 數字且介於 0 與 18,446,744,073,709,551,615；前端直接把字串交給 <code>BigInt</code>。下例第二、三筆是新格式的模擬回應，不是現有端點的輸出。已經捨入的 <code>Number</code> 無法用 <code>BigInt</code> 補回。</p>
+      <div class="code-title"><span>瀏覽器 Console</span><button class="copy-btn" data-copy="json-uint64-js">複製</button></div>
+      <pre id="json-uint64-js"><code>const rounded = JSON.parse('{"score":9007199254740993}').score;
+const before = JSON.parse('{"score":"9007199254740992"}').score;
+const after = JSON.parse('{"score":"9007199254740993"}').score;
+console.log(rounded);                          // 9007199254740992
+console.log((BigInt(after) - BigInt(before)).toString());  // 1</code></pre>
     </section>
 
     <section id="scripts">
