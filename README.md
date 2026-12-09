@@ -3,7 +3,7 @@
 這是一套給「有程式基礎的新手」的 Go 語言教材。寫法會站在 10 年專案開發經驗的角度：先建立正確語法心智模型，再把語法放進可維護的專案設計中。
 
 > 教材版本：`v1.0.94`（既有教材發版編號，與 Go 工具鏈版本不同）
-> **最新查核：2026-11-13；Go 穩定版：1.27.4；支援線：1.27 / 1.26（最新 patch 1.26.11）。**
+> **最新查核：2026-12-09（台灣）；Go 穩定版：1.27.5；支援線：1.27 / 1.26（最新 patch 1.26.12）。**
 > 本輪同步 ReleaseNote 生成器、GitHub Pages、語法筆記與可執行驗證；不變更 production 相依、根 module 相容基準，也不新增教材 release tag。
 
 最新入口：[Go 1.27 報告](ReleaseNote/go1.27-release-note.html) · [所有版本](ReleaseNote/index.html) · [語法變更與限制](chapters/12-go-language-changes.md) · [可執行測試](examples/go127/README.md) · [11 月安全公告](chapters/13-go-security-2026-11.md) · [康乃爾補充](康乃爾筆記法/A2-Go1.27更新補充.md)。官方依據：[Release History](https://go.dev/doc/devel/release)、[Go 1.27](https://go.dev/doc/go1.27)。
@@ -17,7 +17,7 @@
 | 教材講解基準 | 新版語法／ReleaseNote 更新至 Go 1.27.4；各功能另標最低語言或 API 版本 |
 | 範例相容層 | 根 `go.mod` 保留 `go 1.22`；新版範例獨立在 `examples/go127`，宣告 `go 1.27.0` |
 | 新特性分類 | 語言語法／語意與標準庫、工具鏈、runtime 分開列示；`WaitGroup.Go` 不是新語法 |
-| 實務建議 | 新專案使用受支援的最新穩定 Go 1.27.4；需要前一支援線時使用 Go 1.26.11，不建議停在已停止支援的 1.25 |
+| 實務建議 | 新專案使用受支援的 Go 1.27.5；需要前一支援線時使用 Go 1.26.12，不建議停在已停止支援的 1.25 |
 | 升級檢查 | 同步確認 module `go` directive、OS/ARCH、Docker builder、CI 與 CGO；1.27 在 macOS 要求 13+ |
 | 依賴治理 | 每次新增或升級 module 都要跑 `go mod tidy`、`go mod verify`、`go list -m -u all` 與 `govulncheck ./...` |
 | Dependency governance contract gate | root module 與 `production-api-worker` 的依賴完整性、可更新版本盤點、漏洞掃描與離線邊界需由 `node scripts/check-dependency-governance-contract.mjs` 固定 |
@@ -37,7 +37,7 @@
 | Release Note 官方覆蓋 | Go 1.1-1.27 報告需對照官方段落標題、Tools、Ports、minor changes 與 Patch Revisions，並同步 `ReleaseNote/` 與 `docs/ReleaseNote/` |
 | Release Note 支援狀態 | ReleaseNote 索引需依官方 Release Policy 標示目前支援版本、未支援版本與最新 patch，並用 SVG 圖表呈現 |
 | Go ReleaseNote contract gate | `ReleaseNote/` 與 `docs/ReleaseNote/` 需由 `node scripts/check-go-release-notes-contract.mjs` 固定 28 個 HTML、Go 1.1-1.27 必要報告區塊、官方來源、支援狀態與最新 patch 訊號 |
-| Go ReleaseNote freshness evidence | `node scripts/check-go-release-notes-freshness-contract.mjs` 需固定 official Go Release History verified 時間、Go 1.27.4 / Go 1.26.11 baseline 與 ReleaseNote index 來源證據 |
+| Go ReleaseNote freshness evidence | `node scripts/check-go-release-notes-freshness-contract.mjs` 需固定 official Go Release History verified 時間、Go 1.27.5 / Go 1.26.12 baseline 與 ReleaseNote index 來源證據 |
 | Release version consistency contract gate | `VERSION`、`CHANGELOG.md`、README、API contract、OpenAPI、章節、整合視覺課程、`docs/index.html`、Makefile 與 GitHub Actions 必須同步目前版本，並由 `node scripts/check-release-version-consistency-contract.mjs` 固定 |
 | Release artifact chain contract gate | 每次發版需保留同 timestamp 的 `審查報告/`、`內容需要更新的部分/`、`更新資料/`，並由 `node scripts/check-release-artifact-chain-contract.mjs` 固定 VERSION、CHANGELOG、docs/index 與 CI 入口 |
 | Release artifact metadata consistency contract gate | 同 timestamp 的審查報告、內容需要更新的部分與更新資料必須保留相同版本、完整日期時間、本輪主題與交叉引用，並由 `node scripts/check-release-artifact-metadata-contract.mjs` 固定 |

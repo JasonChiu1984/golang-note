@@ -318,7 +318,7 @@
   <nav class="toolbar" aria-label="整合版導覽">
     <div class="toolbar-inner">
           <a class="btn" href="index.html">主頁教程</a>
-      <a class="btn" href="#go127-update">Go 1.27.4 更新</a>
+      <a class="btn" href="#go127-update">Go 1.27 版本更新</a>
       <a class="btn" href="#go-security-2026-11">11 月安全公告</a>
       <a class="btn" href="#roadmap">整合路線</a>
       <a class="btn" href="#syntax-mindmap">語法心智圖</a>
@@ -339,8 +339,8 @@
 
   <main>
     <section id="go127-update" aria-labelledby="go127-title">
-      <div class="section-head"><div><h2 id="go127-title">Go 1.27.4 更新索引</h2>
-        <p>查核：2026-11-13。最新穩定版 1.27.4（11 月 10 日發布）；支援線為 1.27 與 1.26，前一線最新為 1.26.11。1.25 已停止支援。</p>
+      <div class="section-head"><div><h2 id="go127-title">Go 1.27 更新索引</h2>
+        <p>查核：2026-12-09（台灣）。12 月 8 日發布 <a href="https://go.dev/doc/devel/release#go1.27.5">Go 1.27.5</a> 與 <a href="https://go.dev/doc/devel/release#go1.26.12">Go 1.26.12</a>；支援線仍為 1.27 與 1.26。安全修補不是新增語法；正式環境需以新版本重建成品，不能只更新開發用的 Go。</p>
       </div></div>
       <div class="grid-3">
         <article class="panel"><span class="badge">語言語法／語意</span><h3>Go 1.27 的三項變更</h3>
@@ -1653,7 +1653,7 @@ docker compose down -v</code></pre>
       ["Production workflow contract gate", "Deploy", "node scripts/check-production-workflow-contract.mjs\ncd production-api-worker && make production-workflow-check", ["standalone workflow", "make ci-contract", "govulncheck", "Compose smoke"], "Production workflow contract gate 固定 production worker 獨立 workflow 的 contract、race/coverage、govulncheck、Docker build、Compose smoke、failure logs 與 cleanup。"],
       ["Syntax flow SVG contract gate", "Deploy", "node scripts/check-syntax-flow-svg-contract.mjs\ncd production-api-worker && make syntax-flow-svg-check", ["25 syntax flows", "standard symbols", "SVG metadata", "blueprint renderer"], "Syntax flow SVG contract gate 固定語法流程圖補充頁的 25 個 flow、標準流程圖符號、SVG metadata、blueprint renderer、Makefile 與 CI 入口。"],
       ["Go ReleaseNote contract gate", "Deploy", "node scripts/check-go-release-notes-contract.mjs\ncd production-api-worker && make go-release-notes-check", ["Go 1.1-1.27", "28 HTML", "official sources", "patch signals"], "Go ReleaseNote contract gate 固定 ReleaseNote 產生器、根目錄與 Pages 同步、必要報告區塊、官方來源與 Go 1.27.4 / Go 1.26.11 patch 訊號。"],
-      ["Go ReleaseNote freshness evidence", "Deploy", "node scripts/check-go-release-notes-freshness-contract.mjs\ncd production-api-worker && make go-release-notes-freshness-check", ["official history", "verified time", "patch baseline", "index evidence"], "Go ReleaseNote freshness evidence 固定 official Go Release History verified 時間、Go 1.27.4 / Go 1.26.11 baseline 與 ReleaseNote index 來源證據。"],
+      ["Go ReleaseNote freshness evidence", "Deploy", "node scripts/check-go-release-notes-freshness-contract.mjs\ncd production-api-worker && make go-release-notes-freshness-check", ["official history", "verified time", "patch baseline", "index evidence"], "Go ReleaseNote freshness evidence 固定 official Go Release History verified 時間、Go 1.27.5 / Go 1.26.12 baseline 與 ReleaseNote index 來源證據。"],
       ["Release version consistency contract gate", "Deploy", "node scripts/check-release-version-consistency-contract.mjs\ncd production-api-worker && make release-version-consistency-check", ["VERSION", "CHANGELOG", "OpenAPI", "docs index"], "Release version consistency contract gate 固定 VERSION、CHANGELOG、README、API contract、OpenAPI、章節、整合視覺課程、docs/index、Makefile 與 CI 目前版本一致。"],
       ["Release artifact chain contract gate", "Deploy", "node scripts/check-release-artifact-chain-contract.mjs\ncd production-api-worker && make release-artifact-chain-check", ["review report", "update list", "update record", "docs index"], "Release artifact chain contract gate 固定同 timestamp 的審查報告、內容需要更新的部分、更新資料、版本標記與 docs/index 發布同步。"],
       ["Release artifact metadata consistency contract gate", "Deploy", "node scripts/check-release-artifact-metadata-contract.mjs\ncd production-api-worker && make release-artifact-metadata-check", ["timestamp", "version", "topic", "artifact refs"], "Release artifact metadata consistency contract gate 固定三份 release artifacts 的 timestamp、版本、完整日期時間、本輪主題與交叉引用。"],

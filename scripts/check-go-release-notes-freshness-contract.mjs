@@ -3,10 +3,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 const expectedVersion = "v1.0.94";
 const expectedCheckerCount = 58;
-const freshnessDate = "2026-11-13";
-const freshnessTimestamp = "2026-11-13 12:22:30 CST +0800";
-const latestPatch = "Go 1.27.4";
-const latestPatchTokens = ["go1.27.4", "go1.26.11"];
+const freshnessDate = "2026-12-09";
+const freshnessTimestamp = "2026-12-09 08:58:27 CST +0800";
+const latestPatch = "Go 1.27.5";
+const latestPatchTokens = ["go1.27.5", "go1.26.12"];
 
 const files = [
   "scripts/generate-go-release-notes.mjs",
@@ -30,8 +30,8 @@ const files = [
 
 const required = {
   "scripts/generate-go-release-notes.mjs": [
-    'asOf: "2026-11-13"',
-    'verifiedAt: "2026-11-13 12:22:30 CST +0800"',
+    'asOf: "2026-12-09"',
+    'verifiedAt: "2026-12-09 08:58:27 CST +0800"',
     "Go ReleaseNote freshness evidence",
     "official Go Release History verified",
     latestPatch,

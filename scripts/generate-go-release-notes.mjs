@@ -50,11 +50,11 @@ const roadmapStages = [
 ];
 
 const supportStatus = {
-  asOf: "2026-11-13",
-  verifiedAt: "2026-11-13 12:22:30 CST +0800",
-  latestPatch: "Go 1.27.4",
-  latestPatchTokens: ["go1.27.4", "go1.26.11"],
-  sourceEvidence: "official Go Release History verified; Go ReleaseNote freshness evidence keeps the Go 1.27.4 / Go 1.26.11 baseline, both released 2026-11-10; Go 1.25 is now unsupported.",
+  asOf: "2026-12-09",
+  verifiedAt: "2026-12-09 08:58:27 CST +0800",
+  latestPatch: "Go 1.27.5",
+  latestPatchTokens: ["go1.27.5", "go1.26.12"],
+  sourceEvidence: "official Go Release History verified; Go ReleaseNote freshness evidence tracks Go 1.27.5 / Go 1.26.12, both released 2026-12-08. November patch history: go1.27.4 / go1.26.11. Go 1.25 is unsupported.",
   supported: [26, 27],
   unsupportedRange: [1, 25],
   rule: "官方 Release Policy：每個 major release 支援到已有兩個更新 major release 為止。",
@@ -767,7 +767,7 @@ const releaseData = {
   27: {
     phase: "Modern Toolchain and Standard Library Governance Era",
     positioning: "Go 1.27 同時擴充語言、穩定 JSON v2，並更新工具鏈、runtime 與平台要求；不能把函式庫 API 誤稱為新語法。",
-    value: "先掌握三項語言變更，再分開評估工具與標準庫相容性。教材最新 patch 為 Go 1.27.4，根範例 module 仍保留 Go 1.22 相容層。",
+    value: "先掌握三項語言變更，再分開評估工具與標準庫相容性。最新安全 patch 為 Go 1.27.5，根範例 module 仍保留 Go 1.22 相容層。",
     risk: "介面方法仍不可宣告型別參數；JSON 的錯誤文字、timer 舊模式、macOS 最低版本與已移除 GODEBUG 都需檢查。",
     focus: "泛型方法、struct literal field selector、函式型別推論擴大；JSON v2/jsontext、uuid、stdversion 與 goroutineleak。",
     added: [
@@ -784,7 +784,7 @@ const releaseData = {
     compat: [
       ["Language", "interface methods", "限制保留", "泛型方法不代表介面可有泛型方法。", "不要把不合法介面宣告寫成可執行範例。"],
       ["JSON", "v1/v2 migration", "契約差異", "v1 繼續受支援；v2 預設值、tag 與 experiment 期間 API 有變動。", "比對 JSON 契約，不依賴完整錯誤字串。"],
-      ["Runtime", "asynctimerchan removed", "舊模式移除", "timer channel 一律同步；宣告舊 GODEBUG 值可能無法 build。", "檢查 go.mod godebug、//go:debug、部署環境。"],
+      ["Runtime", "asynctimerchan removed", "舊模式移除", "time 的 timer channel 一律同步。Go 1.27.4 實測：go.mod 或 //go:debug 設舊值 1／2 時無法建置；僅在部署環境設 GODEBUG=asynctimerchan=1 或 =2 時，即使建置成功，仍在啟動時報錯退出。未設定或值為 0 時可啟動，timer／ticker channel 容量皆為 0。", "移除舊值，並用實際部署環境啟動新執行檔驗證。"],
       ["Ports", "macOS 13+", "最低平台更新", "macOS 12 及更早版本不再受支援。", "升級 runner 與部署 OS。"],
     ],
     commands: [
@@ -1383,7 +1383,7 @@ function indexHtml(releases) {
 <body>
   <header>
     <h1>Go 1.1-1.27 Release Note 專業整理報告索引</h1>
-    <p class="lead">依官方 Go Release History 與各版本 Release Notes 建立 27 份 major-version 獨立專業整理報告。最新 major 版本為 Go 1.27，最新 patch 狀態記錄至 Go 1.27.4（2026-11-10）；Go ReleaseNote freshness evidence 已於 ${supportStatus.verifiedAt} 重新核對官方來源，確認目前支援線為 ${supportStatus.latestPatchTokens.join(" / ")}。</p>
+    <p class="lead">依官方 Go Release History 與各版本 Release Notes 建立 27 份 major-version 獨立專業整理報告。最新 major 版本為 Go 1.27，最新 patch 狀態記錄至 Go 1.27.5（2026-12-08）；Go ReleaseNote freshness evidence 已於 ${supportStatus.verifiedAt} 重新核對官方來源，確認目前支援線為 ${supportStatus.latestPatchTokens.join(" / ")}。</p>
     <div class="meta-row"><span class="meta">範圍：Go 1.1 - Go 1.27</span><span class="meta">報告數：27</span><span class="meta">生成時間：${GENERATED_AT}</span><span class="meta">來源：go.dev 官方文件</span><span class="meta">official Go Release History verified：${supportStatus.verifiedAt}</span></div>
   </header>
   <main>

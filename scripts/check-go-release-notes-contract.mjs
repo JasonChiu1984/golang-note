@@ -95,6 +95,8 @@ const required = {
     "support-status-chart",
     "目前支援：Go 1.26 - Go 1.27",
     "不支援：Go 1.1 - Go 1.25",
+    "go1.27.5",
+    "go1.26.12",
     "go1.27.4",
     "go1.26.11",
     "Go 1.25",
@@ -111,6 +113,7 @@ const required = {
   ],
   "ReleaseNote/go1.26-release-note.html": [
     "security-2026-11", "CVE-2026-97054", "13-go-security-2026-11.md",
+    "go1.26.12", "2026-12-08",
     "go1.26.11",
     "2026-11-10",
     "https://go.dev/doc/go1.26",
@@ -119,6 +122,7 @@ const required = {
 };
 
 required["ReleaseNote/go1.27-release-note.html"] = [
+  "go1.27.5", "2026-12-08", "啟動時報錯退出",
   "go1.27.4", "2026-11-10", "https://go.dev/doc/go1.27",
   "generic methods", "struct literal field selectors", "generalized function type inference",
   "encoding/json/v2", "uuid", "stdversion", "Experimental", "Patch Revisions",
