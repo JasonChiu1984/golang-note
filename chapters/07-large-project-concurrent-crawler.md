@@ -205,6 +205,8 @@ type Fetcher interface {
 | 需要停止 | 每個 worker 監聽 `ctx.Done()` |
 | 結果共享 | `MemoryStore` 用 mutex 保護 |
 
+可正常結束的條件是待派送佇列、進行中的工作，以及尚未接收的發現通知都已清空。Worker 會先送出新連結或重試，再通知完成；兩個通道各自排隊，排程器可能先收到完成。因此即使 active 已歸零，仍要先處理發現通道的緩衝資料，不然會漏掉最後一批。這不是用通道長度推斷任意並發生產者的狀態，而是依賴本例「無進行中工作就無新發現」的約定。
+
 ## Rate limit
 
 rate limit 用 `time.Ticker` 控制每次 fetch 的間隔，避免 worker 同時對外部服務造成過大壓力。

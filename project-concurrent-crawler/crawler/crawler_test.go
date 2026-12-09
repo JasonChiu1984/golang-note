@@ -39,6 +39,26 @@ func TestCrawlerCrawlsDiscoveredLinks(t *testing.T) {
 	}
 }
 
+func TestCrawlerDrainsBufferedDiscoveries(t *testing.T) {
+	fetcher := StaticFetcher{Pages: map[string]string{
+		"https://example.test/":     `<a href="/next">Next</a>`,
+		"https://example.test/next": `<a href="/last">Last</a>`,
+		"https://example.test/last": `<title>Last</title>`,
+	}}
+	for i := 0; i < 64; i++ {
+		store := NewMemoryStore()
+		app, err := New(fetcher, LinkParser{}, store,
+			Config{Workers: 1, MaxDepth: 2, QueueSize: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stats, err := app.Run(context.Background(), []Task{{URL: "https://example.test/"}})
+		if err != nil || stats.Scheduled != 3 || stats.Fetched != 3 || len(store.Results()) != 3 {
+			t.Fatalf("iteration %d: stats=%+v results=%d err=%v", i, stats, len(store.Results()), err)
+		}
+	}
+}
+
 func TestCrawlerRetriesThenSucceeds(t *testing.T) {
 	store := NewMemoryStore()
 	fetcher := &flakyFetcher{

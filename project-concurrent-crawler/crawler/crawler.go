@@ -110,7 +110,9 @@ func (c *Crawler) Run(ctx context.Context, seeds []Task) (Stats, error) {
 	}
 
 	active := 0
-	for len(queue) > 0 || active > 0 {
+	// Workers send discoveries before signaling done. When active reaches zero,
+	// buffered discoveries may still be pending, but no worker can add more.
+	for len(queue) > 0 || active > 0 || len(discovered) > 0 {
 		var (
 			nextJobs chan<- Task
 			nextTask Task
