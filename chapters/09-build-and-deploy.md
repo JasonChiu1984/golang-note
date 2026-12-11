@@ -180,10 +180,28 @@ var indexHTML string
 | 單一檔案 | `[]byte` 或 `string` | 直接讀取內容 |
 | 多檔案/目錄 | `embed.FS` | 實作 `fs.FS` 介面 |
 
+以下 HTTP 範例獨立成一個套件。把 `static/index.html` 與 `static/app.css` 放在該套件目錄下；只放允許公開的檔案，因為嵌入後會隨執行檔交付。從 `/static/` 取得首頁，從 `/static/app.css` 取得樣式檔。
+
 ```go
-// 搭配 HTTP server 使用
-mux.Handle("/static/", http.FileServer(http.FS(staticFS)))
+package assets
+
+import (
+    "embed"
+    "net/http"
+)
+
+//go:embed static
+var staticFS embed.FS
+
+func StaticHandler() http.Handler {
+    mux := http.NewServeMux()
+    // embed.FS 保留 static/ 層級，URL 前綴不需去除。
+    mux.Handle("/static/", http.FileServer(http.FS(staticFS)))
+    return mux
+}
 ```
+
+若先用 `fs.Sub(staticFS, "static")` 把檔案系統根目錄切到 `static/`，路由端才需用 `http.StripPrefix("/static/", ...)` 對齊路徑。[Go 官方 embed 文件](https://pkg.go.dev/embed)
 
 ## Docker 最佳實踐
 
