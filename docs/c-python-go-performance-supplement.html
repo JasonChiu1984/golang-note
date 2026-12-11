@@ -201,6 +201,7 @@
       <a class="btn" href="#verification">驗證方法</a>
       <a class="btn" href="#report-template">測試報告模板</a>
       <a class="btn" href="#real-test-report">真實測試報告</a>
+      <a class="btn" href="#interactive-lab">互動實驗室</a>
       <a class="btn" href="#troubleshooting">排錯與最佳實務</a>
     </div>
   </nav>
@@ -803,6 +804,45 @@ GPU_ELEMENTS=1048576 GPU_ROUNDS=128 /tmp/bench-gpu-metal
       <p class="note">解讀限制：CPU 語言比較是 sequential CPU-bound microbenchmark；GPU 比較是 data-parallel microbenchmark。兩者可用來示範測試方法與報告格式，但不能直接代表 OPC UA、Modbus、BACnet、SCADA gateway 或任何 I/O-bound service 的正式效能結論。</p>
     </section>
 
+    <section id="interactive-lab">
+      <div class="section-head">
+        <div>
+          <h2>互動實驗室：效能與 Syscall 成本預算模擬器</h2>
+          <p>調整資料量、系統呼叫密度、I/O 等待與核心數，即時觀察 C、Go、Go (CGO)、Python (GIL) 與 Python (Native 向量化) 的瓶頸轉移。此處為教學用相對估算模型，正式選型仍須以本頁驗證指令實測。</p>
+        </div>
+      </div>
+      <div class="panel">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px" aria-label="預設情境">
+          <button type="button" class="btn" data-perf-preset="cpu">情境 1：純 CPU 緊密迴圈</button>
+          <button type="button" class="btn" data-perf-preset="syscall">情境 2：高頻小 Syscall（未批次）</button>
+          <button type="button" class="btn" data-perf-preset="cgo">情境 3：CGO / FFI 逐筆呼叫</button>
+          <button type="button" class="btn" data-perf-preset="io">情境 4：工業 Modbus / HTTP I/O 輪詢</button>
+        </div>
+        <div class="grid-2" style="margin-bottom:16px">
+          <label style="display:grid;gap:4px">
+            <span><strong>工作量（迭代次數）：</strong><code id="perfOpsVal">500,000</code></span>
+            <input id="perfOps" type="range" min="10000" max="5000000" step="10000" value="500000">
+          </label>
+          <label style="display:grid;gap:4px">
+            <span><strong>Syscall / 跨邊界比例：</strong><code id="perfSysVal">10%</code></span>
+            <input id="perfSys" type="range" min="0" max="100" step="1" value="10">
+          </label>
+          <label style="display:grid;gap:4px">
+            <span><strong>單次外部 I/O 等待（ms）：</strong><code id="perfIoVal">0 ms</code></span>
+            <input id="perfIo" type="range" min="0" max="50" step="1" value="0">
+          </label>
+          <label style="display:grid;gap:4px">
+            <span><strong>可用 CPU 核心數：</strong><code id="perfCoresVal">8 核</code></span>
+            <input id="perfCores" type="range" min="1" max="16" step="1" value="8">
+          </label>
+        </div>
+        <div class="flow-wrap">
+          <svg id="perfLabSvg" class="diagram" viewBox="0 0 1040 310" role="img" aria-label="C、Go、Python 相對延遲模擬圖"></svg>
+        </div>
+        <div id="perfLabVerdict" class="note" style="margin-top:12px" aria-live="polite"></div>
+      </div>
+    </section>
+
     <section id="troubleshooting">
       <div class="section-head">
         <div>
@@ -851,6 +891,93 @@ GPU_ELEMENTS=1048576 GPU_ROUNDS=128 /tmp/bench-gpu-metal
       const measure = () => document.documentElement.style.setProperty("--toolbar-height", `${nav.offsetHeight}px`);
       measure();
       if ("ResizeObserver" in window) new ResizeObserver(measure).observe(nav);
+    })();
+
+    (() => {
+      const opsEl = document.getElementById("perfOps");
+      const sysEl = document.getElementById("perfSys");
+      const ioEl = document.getElementById("perfIo");
+      const coresEl = document.getElementById("perfCores");
+      const svg = document.getElementById("perfLabSvg");
+      const verdict = document.getElementById("perfLabVerdict");
+      if (!opsEl || !svg || !verdict) return;
+
+      const presets = {
+        cpu: { ops: 2000000, sys: 0, io: 0, cores: 8 },
+        syscall: { ops: 500000, sys: 80, io: 0, cores: 8 },
+        cgo: { ops: 300000, sys: 60, io: 0, cores: 4 },
+        io: { ops: 20000, sys: 25, io: 15, cores: 8 }
+      };
+
+      const render = () => {
+        const ops = Number(opsEl.value);
+        const sysPct = Number(sysEl.value) / 100;
+        const ioMs = Number(ioEl.value);
+        const cores = Number(coresEl.value);
+        document.getElementById("perfOpsVal").textContent = ops.toLocaleString("en-US");
+        document.getElementById("perfSysVal").textContent = `${Math.round(sysPct * 100)}%`;
+        document.getElementById("perfIoVal").textContent = `${ioMs} ms`;
+        document.getElementById("perfCoresVal").textContent = `${cores} 核`;
+
+        const boundaryCalls = ops * sysPct;
+        const parScale = 1 / Math.max(1, Math.min(cores, 12) * 0.78);
+        const ioBatches = ioMs > 0 ? Math.max(1, Math.round(ops / 2000)) : 0;
+
+        // Relative teaching latency model in ms
+        const cMs = (ops * 0.0000022 * parScale) + (boundaryCalls * 0.00028) + (ioBatches * ioMs / Math.max(1, cores));
+        const goNativeMs = (ops * 0.0000030 * parScale) + (boundaryCalls * 0.00034) + (ioBatches * ioMs / Math.max(1, cores * 4));
+        const goCgoMs = (ops * 0.0000026 * parScale) + (boundaryCalls * 0.00095) + (ioBatches * ioMs / Math.max(1, cores * 2));
+        const pyGilMs = (ops * 0.00018) + (boundaryCalls * 0.00065) + (ioBatches * ioMs / Math.max(1, cores * 2));
+        const pyNativeMs = (ops * 0.0000048 * parScale) + (boundaryCalls * 0.00042) + (ioBatches * ioMs / Math.max(1, cores * 2));
+
+        const rows = [
+          { label: "C (-O3)", ms: cMs, color: "#15803d" },
+          { label: "Go (Native / Netpoller)", ms: goNativeMs, color: "#2563eb" },
+          { label: "Go (CGO 跨邊界)", ms: goCgoMs, color: "#0f766e" },
+          { label: "Python 3.15t / NumPy", ms: pyNativeMs, color: "#7c3aed" },
+          { label: "Python 3.15 (純迴圈 GIL)", ms: pyGilMs, color: "#b45309" }
+        ];
+        const maxMs = Math.max(...rows.map((r) => r.ms), 0.1);
+
+        const bars = rows.map((row, idx) => {
+          const y = 52 + idx * 48;
+          const barW = Math.max(6, Math.round((row.ms / maxMs) * 650));
+          const text = row.ms >= 1000 ? `${(row.ms / 1000).toFixed(2)} s` : `${row.ms.toFixed(2)} ms`;
+          return `<g>
+            <text x="24" y="${y + 18}" font-size="14" font-weight="800" fill="#17202a">${row.label}</text>
+            <rect x="240" y="${y}" width="${barW}" height="26" rx="5" fill="${row.color}"></rect>
+            <text x="${250 + barW}" y="${y + 18}" font-size="13" font-weight="700" fill="#334155">${text}</text>
+          </g>`;
+        }).join("");
+
+        svg.innerHTML = `<rect width="1040" height="310" fill="#ffffff"></rect>
+          <text x="24" y="30" font-size="16" font-weight="800" fill="#243244">相對端到端延遲估算（越短越快；教學模型，非實機基準）</text>
+          ${bars}`;
+
+        let summary = "";
+        if (ioMs >= 10) {
+          summary = "<strong>瓶頸判斷：I/O 等待主導。</strong>當外部設備或網路延遲在毫秒級以上，語言純計算差異會被稀釋；Go netpoller 與 Python asyncio 的併發管理、連線池與批次讀取比換語言更有效。";
+        } else if (sysPct >= 0.45) {
+          summary = "<strong>瓶頸判斷：Syscall / 跨邊界成本主導。</strong>高頻逐筆系統呼叫或 CGO 呼叫會放大 user/kernel 與 ABI 切換開銷；優先改為批次緩衝（bufio / batch FFI），減少呼叫次數。";
+        } else {
+          summary = "<strong>瓶頸判斷：CPU 計算主導。</strong>純 Python 迴圈受 interpreter 與 GIL 影響明顯落後；若需保留 Python 生態，應改用 NumPy/Cython 向量化，或將長駐熱路徑服務下沉至 Go / C。";
+        }
+        verdict.innerHTML = summary;
+      };
+
+      document.querySelectorAll("[data-perf-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = presets[btn.dataset.perfPreset];
+          if (!p) return;
+          opsEl.value = String(p.ops);
+          sysEl.value = String(p.sys);
+          ioEl.value = String(p.io);
+          coresEl.value = String(p.cores);
+          render();
+        });
+      });
+      [opsEl, sysEl, ioEl, coresEl].forEach((el) => el.addEventListener("input", render));
+      render();
     })();
   </script>
 </body>
