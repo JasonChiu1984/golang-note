@@ -60,8 +60,8 @@ func TestIsPremium(t *testing.T) {
 
 ### 自動化 Mock 工具
 
-當介面很大或專案很複雜時，可以使用 `gomock` (官方維護) 或 `testify/mock`。
-* `gomock`：會讀取 Interface 並自動生成 mock 程式碼，嚴格檢查呼叫次數與參數。
+當需要驗證依賴的呼叫次數或參數時，可使用 GoMock 或 `testify/mock`。
+* GoMock：原本的 [`github.com/golang/mock`](https://github.com/golang/mock#readme) 已封存並停止維護。由 Uber 維護的分支是 [`go.uber.org/mock`](https://github.com/uber-go/mock#readme)，可用 `mockgen` 從介面產生 mock；支援範圍跟隨 Go 官方支援的兩個版本系列。若專案仍以 Go 1.22 為下限，不要假定最新版支援舊工具鏈；維持本節的手寫 mock，或先固定版本並用該工具鏈驗證。
 * `testify/mock`：不需要生成程式碼，透過 `m.On("GetUser", "123").Return(...)` 設定預期行為。
 
 ## Fuzz Testing（模糊測試）
