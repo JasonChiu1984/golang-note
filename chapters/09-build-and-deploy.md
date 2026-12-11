@@ -3,7 +3,7 @@
 > **2026-11-13 更新**：新教材／語法驗證使用 Go 1.27.4；前一支援線為 1.26.11。下方 Go 1.26 Docker/CI 範本是仍受支援的相容路線，不是最新 Go。此輪沒有變更 production Dockerfile、CI runtime 或相依版本；1.27 新語法須使用獨立 [go127 module](../examples/go127/README.md)並設定 `go 1.27.0`。完整差異見 [第 12 章](12-go-language-changes.md)。
 
 
-Go 的編譯產出是單一靜態連結的二進制檔案，這是部署上的巨大優勢。這一章涵蓋從 `go build` 到容器化部署的完整流程。
+Go 通常可以把應用程式交付成單一執行檔，但「單一」不代表「靜態連結」；是否依賴動態載入器或共享函式庫，要看目標平台、建置模式與相依套件。這一章涵蓋從 `go build` 到容器化部署的完整流程。
 
 ## `go build` 基礎
 
@@ -28,7 +28,7 @@ go build -v ./cmd/api
 
 ## 交叉編譯
 
-Go 內建交叉編譯，不需要額外工具鏈。
+不依賴 Cgo 的程式可用 Go 工具鏈和 `GOOS`／`GOARCH` 交叉編譯。交叉編譯預設停用 Cgo；若目標需要 Cgo，應明確設定 `CGO_ENABLED=1`、以 `CC` 指定目標平台的 C 交叉編譯器，並準備所需的目標標頭和函式庫。[Go 官方 Cgo 文件](https://pkg.go.dev/cmd/cgo)
 
 ```bash
 # Linux AMD64
@@ -110,16 +110,19 @@ go build -ldflags "\
 ## 靜態連結
 
 ```bash
-# 完全靜態連結（不依賴 libc，適合 scratch / alpine）
-CGO_ENABLED=0 go build -o bin/myservice ./cmd/api
+# 在本儲存庫根目錄，以 Linux AMD64、預設建置模式為例
+mkdir -p bin
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o bin/notes-examples ./examples
+readelf -lW bin/notes-examples   # 檢查是否有 INTERP 程式標頭
+readelf -dW bin/notes-examples   # 檢查是否有 NEEDED 動態相依項
 ```
 
 | 設定 | 說明 |
 |---|---|
-| `CGO_ENABLED=0` | 禁用 CGO，產生純 Go 靜態二進制 |
-| `CGO_ENABLED=1` | 啟用 CGO，需要系統 C 庫（如 SQLite） |
+| `CGO_ENABLED=0` | 停用 Cgo；匯入 `C` 的檔案不參與建置。若套件沒有可用替代實作，可能無法建置。 |
+| `CGO_ENABLED=1` | 允許使用 Cgo，並不強制所有程式都使用 Cgo 或動態連結；仍須檢查實際產物。 |
 
-> **工程經驗**：除非依賴 C library（如 SQLite、某些加密庫），否則優先用 `CGO_ENABLED=0`。但「單一 binary」不等於永遠 100% 靜態：只要啟用 CGO 或連到系統 C library，就要用 `ldd` / `otool -L` / container smoke test 確認實際依賴。
+> Linux ELF 應確認沒有 `INTERP` 與 `NEEDED`，不能只靠環境變數判定。在 macOS 可用 `otool -L` 列出相依函式庫。即使 ELF 不依賴共享函式庫，仍可能需要憑證、時區資料或設定檔；部署前應在目標環境執行啟動測試。
 
 ## Build Tags（條件編譯）
 
