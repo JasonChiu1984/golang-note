@@ -241,15 +241,17 @@ func (e *APIError) Error() string { return e.Msg }
 
 // 提取並使用
 var apiErr *APIError
-if errors.As(err, &apiErr) {
+if errors.As(err, &apiErr) && apiErr != nil {
 	fmt.Printf("HTTP Status: %d\n", apiErr.Code)
 }
 ```
 
-Go 1.26 起可用泛型版 `errors.AsType`，少掉宣告暫存變數與傳指標的樣板：
+比對成功只代表找到相符的型別。如果上游把值為 nil 的 `*APIError` 裝進 `error`，外層介面不等於 nil；`errors.As` 仍可能回傳 true，但此時 `apiErr` 是 nil，讀取欄位前要先檢查。回傳端成功時應直接 `return nil`，而不是回傳值為 nil 的具體指標。參考 [Go FAQ：為何 nil 錯誤值不等於 nil？](https://go.dev/doc/faq#nil_error)。
+
+Go 1.26 起可用泛型版 `errors.AsType`，少掉宣告暫存變數與傳指標的樣板。回傳的 `ok` 也不保證指標非 nil：
 
 ```go
-if apiErr, ok := errors.AsType[*APIError](err); ok {
+if apiErr, ok := errors.AsType[*APIError](err); ok && apiErr != nil {
 	fmt.Printf("HTTP Status: %d\n", apiErr.Code)
 }
 ```
