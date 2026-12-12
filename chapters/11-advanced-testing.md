@@ -146,13 +146,13 @@ func TestDatabaseIntegration(t *testing.T) {
 ### `t.Cleanup` 的重要性
 
 過去我們習慣用 `defer` 關閉測試資源。但在 Table-driven test 搭配 `t.Run` 的並行測試中，`defer` 可能會在子測試還沒跑完就執行了。
-**最佳實踐**：一律使用 `t.Cleanup()` 來釋放測試資源。
+若資源要活到該測試及其所有子測試結束，用 `t.Cleanup`；資源只屬於目前函式時，用 `defer` 即可。尤其在輔助函式中，`defer` 會在輔助函式返回時執行。
 
 ```go
 func setupDB(t *testing.T) *sql.DB {
 	db := connect()
 	t.Cleanup(func() {
-		db.Close() // 會在當前 t.Run 結束後才執行
+		db.Close() // 傳入的 t 與其所有子測試結束後才執行
 	})
 	return db
 }
