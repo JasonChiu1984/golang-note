@@ -842,7 +842,9 @@ docker compose up --build</code></pre>
             color: group.color,
             title,
             scene: syntaxExampleScene(group.category, title),
-            code: syntaxExampleCode(groupIndex, titleIndex),
+            code: title === "rate limit ticker"
+              ? workerPoolRateLimitCode(String(examples.length + 1).padStart(3, "0"), title, 1)
+              : syntaxExampleCode(groupIndex, titleIndex),
             point: syntaxExamplePoint(group.category, title),
             pitfall: syntaxExamplePitfall(group.category),
             projectUsage: syntaxExampleProjectUsage(group.category, title),
@@ -858,6 +860,7 @@ docker compose up --build</code></pre>
     }
 
     function syntaxExamplePoint(category, title) {
+      if (title === "rate limit ticker") return "等待工作與等待節拍是兩個不同的阻塞點，兩處都要監聽 ctx.Done()。輸入通道關閉且排空就結束，不處理零值工作。收到節拍後再檢查 ctx.Err()，但已開始的工作仍須由 handleJob 配合取消。";
       if (title === "default 非阻塞") return "default 表示當下沒有可接收的值。已關閉且排空的 channel 仍可立即接收，但 ok 為 false；真正送入的 0 則是 ok 為 true。";
       if (title === "select 等多事件") return "用 v, ok := <-ch 區分真實資料與關閉後的零值。已關閉的 channel 仍會先交付緩衝資料；排空後以 ok 為 false 結束。與 ctx.Done() 同時就緒時，select 不保證取消優先。";
       return `先看 ${title} 的資料流與錯誤路徑，再放進 ${category} 的實務場景。`;
@@ -880,6 +883,7 @@ docker compose up --build</code></pre>
     }
 
     function syntaxExampleProjectUsage(category, title) {
+      if (title === "rate limit ticker") return "範例需匯入 context、fmt、time，並沿用專案的 Job 型別與 handleJob。用長節拍分別測空佇列取消、取得工作後取消，再測正常關閉與處理錯誤。Ticker.Stop 不會關閉節拍通道；這個節拍器不是滑動視窗配額。";
       const map = {
         "專案與工具鏈": "放進 CI、release script 或新人 onboarding 文件，讓專案操作可重現。",
         "宣告與型別": "用明確型別表達 domain 語意，例如 UserID、TaskStatus、RetryCount。",
@@ -896,6 +900,7 @@ docker compose up --build</code></pre>
     }
 
     function syntaxExampleAntiPattern(category, title) {
+      if (title === "rate limit ticker") return "若把 select 寫在 for job := range jobs 裡，佇列開著但沒有工作時，程式會卡在讀取工作，根本還沒執行到取消分支。";
       const map = {
         "專案與工具鏈": "只在本機手動執行，沒有寫進 README、Makefile 或 CI，導致交接不可重現。",
         "宣告與型別": "所有值都用 string/int 傳來傳去，讓狀態與 ID 語意消失。",
@@ -1402,7 +1407,7 @@ docker compose up --build</code></pre>
       const caseTitle = JSON.stringify(title);
       const examples = [
         `// Case #${caseID}: ${title}\nfunc RunCase${caseID}(ctx context.Context, jobs <-chan Job, workers int) error {\n\tcaseTitle := ${caseTitle}\n\tvar wg sync.WaitGroup\n\tfor i := 0; i < workers; i++ {\n\t\twg.Add(1)\n\t\tgo func(workerID int) {\n\t\t\tdefer wg.Done()\n\t\t\tfor job := range jobs {\n\t\t\t\t_ = handleWorkerJob(ctx, workerID, job)\n\t\t\t}\n\t\t}(i)\n\t}\n\twg.Wait()\n\treturn fmt.Errorf("%s drained", caseTitle)\n}`,
-        `// Case #${caseID}: ${title}\nfunc RunCase${caseID}(ctx context.Context, jobs <-chan Job, interval time.Duration) error {\n\tcaseTitle := ${caseTitle}\n\tlimiter := time.NewTicker(interval)\n\tdefer limiter.Stop()\n\tfor job := range jobs {\n\t\tselect {\n\t\tcase <-limiter.C:\n\t\t\tif err := handleJob(ctx, job); err != nil { return fmt.Errorf("%s: %w", caseTitle, err) }\n\t\tcase <-ctx.Done():\n\t\t\treturn ctx.Err()\n\t\t}\n\t}\n\treturn nil\n}`,
+        `// Case #${caseID}: ${title}\nfunc RunCase${caseID}(ctx context.Context, jobs <-chan Job, interval time.Duration) error {\n\tcaseTitle := ${caseTitle}\n\tif interval <= 0 { return fmt.Errorf("%s: interval 必須大於 0", caseTitle) }\n\tlimiter := time.NewTicker(interval)\n\tdefer limiter.Stop()\n\tfor {\n\t\tvar job Job\n\t\tselect {\n\t\tcase <-ctx.Done():\n\t\t\treturn ctx.Err()\n\t\tcase next, ok := <-jobs:\n\t\t\tif !ok { return ctx.Err() }\n\t\t\tjob = next\n\t\t}\n\t\tselect {\n\t\tcase <-ctx.Done():\n\t\t\treturn ctx.Err()\n\t\tcase <-limiter.C:\n\t\t\tif err := ctx.Err(); err != nil { return err }\n\t\t\tif err := handleJob(ctx, job); err != nil { return fmt.Errorf("%s: %w", caseTitle, err) }\n\t\t}\n\t}\n}`,
         `// Case #${caseID}: ${title}\nfunc RunCase${caseID}(ctx context.Context, job Job, maxRetry int) error {\n\tcaseTitle := ${caseTitle}\n\tvar last error\n\tfor attempt := 1; attempt <= maxRetry; attempt++ {\n\t\tif err := handleJob(ctx, job); err != nil {\n\t\t\tlast = err\n\t\t\tbackoff := time.Duration(attempt) * 100 * time.Millisecond\n\t\t\tselect {\n\t\t\tcase <-time.After(backoff):\n\t\t\tcase <-ctx.Done(): return ctx.Err()\n\t\t\t}\n\t\t\tcontinue\n\t\t}\n\t\treturn nil\n\t}\n\treturn fmt.Errorf("%s retry exhausted: %w", caseTitle, last)\n}`,
         `// Case #${caseID}: ${title}\nfunc RunCase${caseID}(ctx context.Context, queue chan<- Job, job Job) error {\n\tcaseTitle := ${caseTitle}\n\tselect {\n\tcase queue <- job:\n\t\treturn nil\n\tcase <-ctx.Done():\n\t\treturn ctx.Err()\n\tdefault:\n\t\treturn fmt.Errorf("%s queue full", caseTitle)\n\t}\n}`,
         `// Case #${caseID}: ${title}\ntype Case${caseID}PriorityJob struct {\n\tPriority int\n\tJob      Job\n}\n\nfunc RunCase${caseID}(jobs []Case${caseID}PriorityJob) []Case${caseID}PriorityJob {\n\tcaseTitle := ${caseTitle}\n\t_ = caseTitle\n\tslices.SortFunc(jobs, func(a, b Case${caseID}PriorityJob) int {\n\t\treturn b.Priority - a.Priority\n\t})\n\treturn jobs\n}`,
