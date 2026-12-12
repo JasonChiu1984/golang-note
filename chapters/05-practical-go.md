@@ -343,47 +343,70 @@ if errors.Is(err, sql.ErrNoRows) {
 
 ### 寫入 (Exec)
 
+以下使用 PostgreSQL 的 `$1` 參數語法。若需要取得新增的主鍵，使用 `INSERT ... RETURNING id` 搭配 `QueryRowContext(...).Scan(&id)`；不要假設驅動支援 `LastInsertId()`。只需要受影響列數時，檢查 `RowsAffected()` 的錯誤及結果：
+
 ```go
 result, err := db.ExecContext(ctx,
-	"INSERT INTO users (name, email) VALUES ($1, $2)",
-	name, email,
+	"UPDATE users SET email = $1 WHERE id = $2",
+	email, userID,
 )
 if err != nil {
 	return err
 }
-id, _ := result.LastInsertId()      // MySQL 適用
-rows, _ := result.RowsAffected()    // 所有資料庫適用
+rows, err := result.RowsAffected()
+if err != nil {
+	return err
+}
+if rows != 1 {
+	return fmt.Errorf("expected one updated user, got %d", rows)
+}
 ```
 
 ### Transaction
 
+以下用整數最小貨幣單位示範交易邊界，假設 `accounts.id` 是主鍵、`accounts.balance` 是不可為 NULL 的整數欄位。`UPDATE` 找不到資料時仍可能成功，但受影響列數是 0；扣款和入帳都要確認各更新一列，才能提交。
+
 ```go
 func transferMoney(ctx context.Context, db *sql.DB, from, to int64, amount int) error {
+	if amount <= 0 || from == to {
+		return fmt.Errorf("transfer requires a positive amount and distinct accounts")
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	// 核心慣例：defer Rollback
-	// 若 Commit 成功，Rollback 是 no-op（不會雙重操作）
-	defer tx.Rollback()
+	defer tx.Rollback() // 已提交時會回 sql.ErrTxDone，不會再回滾。
 
-	if _, err = tx.ExecContext(ctx,
-		"UPDATE accounts SET balance = balance - $1 WHERE id = $2",
-		amount, from,
-	); err != nil {
-		return err // defer 執行 Rollback
+	updateOne := func(query string, accountID int64) error {
+		result, err := tx.ExecContext(ctx, query, amount, accountID)
+		if err != nil {
+			return err
+		}
+		rows, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if rows != 1 {
+			return fmt.Errorf("expected one updated account, got %d", rows)
+		}
+		return nil
 	}
-
-	if _, err = tx.ExecContext(ctx,
-		"UPDATE accounts SET balance = balance + $1 WHERE id = $2",
-		amount, to,
+	// 將餘額條件與扣款放進同一個 UPDATE，不用先讀再扣。
+	if err := updateOne(
+		"UPDATE accounts SET balance = balance - $1 WHERE id = $2 AND balance >= $1", from,
 	); err != nil {
-		return err
+		return fmt.Errorf("debit: %w", err)
 	}
-
-	return tx.Commit() // 成功 Commit 後，defer Rollback 是 no-op
+	if err := updateOne(
+		"UPDATE accounts SET balance = balance + $1 WHERE id = $2", to,
+	); err != nil {
+		return fmt.Errorf("credit: %w", err)
+	}
+	return tx.Commit()
 }
 ```
+
+扣款為 0 列時可能是來源不存在或餘額不足；入帳為 0 列時，先前扣款也會回滾。此例只示範單一資料庫內的交易，不包含完整帳務。遇到死結或提交回覆中斷，不要無條件重送轉帳；正式流程要用交易唯一識別碼與持久結果做冪等與對帳。
 
 > ⚠️ **SQL Injection 防範**：永遠使用佔位符（`$1`、`?`），絕不拼接用戶輸入進 SQL 字串。
 
