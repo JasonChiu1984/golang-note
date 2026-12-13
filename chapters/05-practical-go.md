@@ -10,7 +10,7 @@ Go 標準庫很強，很多後端服務不用一開始就裝框架。先熟標�
 type User struct {
 	ID    int    `json:"id"`
 	Name  string `json:"name"`
-	Email string `json:"email,omitempty"` // 零值時省略
+	Email string `json:"email,omitempty"` // 空字串時省略
 	Pass  string `json:"-"`               // 永遠不輸出
 }
 
@@ -30,7 +30,7 @@ err = decoder.Decode(&u)
 | Tag | 說明 |
 |---|---|
 | `json:"name"` | 指定欄位名 |
-| `json:"name,omitempty"` | 零值時省略 |
+| `json:"name,omitempty"` | 省略空值（如空字串、長度為 0 的 slice/map、nil 指標）；零值 struct 或長度非 0 的陣列不會因此省略 |
 | `json:"-"` | 永遠不輸出（如密碼） |
 
 ---

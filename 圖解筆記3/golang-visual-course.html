@@ -45,6 +45,7 @@
 
     .page {
       min-height: 100vh;
+      overflow-wrap: anywhere;
     }
 
     .hero {
@@ -185,7 +186,7 @@
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(12, 1fr);
+      grid-template-columns: repeat(12, minmax(0, 1fr));
       gap: 16px;
     }
 
@@ -525,7 +526,7 @@
       .decision-grid,
       .checklist-grid,
       .decision-options {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
 
       .span-7,
@@ -552,7 +553,7 @@
       }
 
       .hero-stats {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
 
       th,
@@ -913,7 +914,7 @@ go test -ldflags=-linkmode=external ./...</code></pre>
       syntaxCard("syntax-method", "建模", "method", "把函式掛在型別上形成行為。", "#7c3aed", [["value receiver", "收到副本"], ["pointer receiver", "可改原值"]], `func (u *User) Rename(name string) {\n\tu.Name = name\n}`, ["不修改狀態可用 value receiver。", "需要修改或 struct 很大時用 pointer receiver。"], "同一型別的 receiver 風格盡量一致。"),
       syntaxCard("syntax-interface", "抽象", "interface", "描述行為契約，不描述資料。", "#334155", [["method set", "方法集合"], ["implicit", "自動滿足 interface"]], `type Store interface {\n\tSave(ctx context.Context, value []byte) error\n}`, ["在使用端定義小 interface。", "讓測試能用 fake 替換。"], "不要建立什麼都包含的巨大 interface。"),
       syntaxCard("syntax-generics", "泛型", "generics", "型別不同但演算法相同時使用。", "#0891b2", [["T any", "任意型別"], ["T comparable", "可比較型別"]], `func First[T any](items []T) (T, bool) {\n\tvar zero T\n\tif len(items) == 0 { return zero, false }\n\treturn items[0], true\n}`, ["先確認重複的是演算法。", "使用最小約束。"], "不要用 generics 取代 interface 的行為抽象。"),
-      syntaxCard("syntax-json", "標準庫", "json.Marshal", "把 struct 轉成 JSON。", "#65a30d", [["json tag", "欄位名稱"], ["omitempty", "零值省略"]], `body, err := json.Marshal(User{ID: 1, Name: \"Amy\"})\nif err != nil { return err }`, ["欄位必須 exported。", "用 tag 控制輸出名稱。"], "小寫欄位不會被 Marshal。"),
+      syntaxCard("syntax-json", "標準庫", "json.Marshal", "把 struct 轉成 JSON。", "#65a30d", [["json tag", "欄位名稱"], ["omitempty", "空值省略；零值 struct 仍輸出"]], `body, err := json.Marshal(User{ID: 1, Name: \"Amy\"})\nif err != nil { return err }`, ["欄位必須 exported。", "用 tag 控制輸出名稱。"], "小寫欄位不會被 Marshal。"),
       syntaxCard("syntax-file", "標準庫", "os.ReadFile", "讀取檔案內容。", "#65a30d", [["ReadFile", "一次讀完整檔"], ["Open", "串流讀取"]], `data, err := os.ReadFile(\"config.json\")\nif err != nil { return err }`, ["小檔案可用 ReadFile。", "大檔案使用 os.Open + bufio。"], "不要一次讀入不可控大小的檔案。"),
       syntaxCard("syntax-http-client", "標準庫", "http.Client", "呼叫外部 HTTP API。", "#65a30d", [["Timeout", "避免永久卡住"], ["NewRequestWithContext", "支援取消"]], `client := &http.Client{Timeout: 3 * time.Second}\nreq, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)\nresp, err := client.Do(req)`, ["建立有 timeout 的 client。", "request 綁定 context。", "記得關閉 resp.Body。"], "不要用沒有 timeout 的 default client 做服務。"),
       syntaxCard("syntax-http-handler", "標準庫", "http.HandlerFunc", "撰寫 HTTP handler。", "#65a30d", [["ResponseWriter", "寫回應"], ["Request", "讀請求"]], `mux := http.NewServeMux()\nmux.HandleFunc(\"/health\", func(w http.ResponseWriter, r *http.Request) {\n\tw.WriteHeader(http.StatusOK)\n})`, ["先檢查 method。", "錯誤回應格式要一致。"], "handler 不要把業務邏輯全部寫在匿名函式裡。"),

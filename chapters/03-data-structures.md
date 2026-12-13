@@ -297,7 +297,7 @@ type User struct {
 | Tag 語法 | 說明 |
 |---|---|
 | `json:"name"` | JSON 序列化欄位名 |
-| `json:"name,omitempty"` | 零值時省略 |
+| `json:"name,omitempty"` | 省略空值（如空字串、長度為 0 的 slice/map、nil 指標）；零值 struct 或長度非 0 的陣列不會因此省略 |
 | `json:"-"` | 不參與序列化 |
 | `db:"column_name"` | 資料庫欄位映射 |
 | `validate:"required"` | 驗證規則 |
