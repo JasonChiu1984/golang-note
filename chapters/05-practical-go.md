@@ -21,11 +21,13 @@ body, err := json.Marshal(user)
 var u User
 err = json.Unmarshal(body, &u)
 
-// 串流解碼（適合大型 JSON 或 HTTP Body）
+// 從 HTTP Body 解碼一個 JSON 物件
 decoder := json.NewDecoder(r.Body)
 decoder.DisallowUnknownFields() // 嚴格模式：不允許未知欄位
 err = decoder.Decode(&u)
 ```
+
+大型頂層 JSON 陣列不能只改用 `Decoder.Decode(&rows)`：這仍是一次解碼整個陣列。可用 `Token`、`More` 與逐筆 `Decode`，最後驗證收尾；參見 [範例及離線測試](../examples/json_stream.go)。
 
 | Tag | 說明 |
 |---|---|
