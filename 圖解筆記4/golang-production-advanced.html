@@ -220,7 +220,7 @@
       .hero { padding: 24px 14px; }
       main, .toolbar-inner { padding-left: 12px; padding-right: 12px; }
       .hero-stats { grid-template-columns: 1fr; }
-      th, td { padding: 7px; font-size: .88rem; }
+      th, td { padding: 7px; font-size: .88rem; overflow-wrap: anywhere; }
     }
   </style>
 </head>
@@ -472,7 +472,7 @@ func main() {
           <table>
             <thead><tr><th>API</th><th>用途</th><th>工程注意</th></tr></thead>
             <tbody>
-              <tr><td><code>maps.Clone</code></td><td>複製 map</td><td>避免把內部狀態交給呼叫端修改</td></tr>
+              <tr><td><code>maps.Clone</code></td><td>淺拷貝 map</td><td>隔離鍵值增刪；不會遞迴複製可變的值</td></tr>
               <tr><td><code>maps.Equal</code></td><td>比較 key/value</td><td>適合測試與設定 diff</td></tr>
               <tr><td><code>maps.DeleteFunc</code></td><td>依條件刪除</td><td>清理空值、過期值</td></tr>
               <tr><td>版本邊界</td><td><code>maps.Keys</code> / <code>maps.Values</code></td><td>屬於 Go 1.23+ iterator API，不放進 Go 1.21 假設</td></tr>
@@ -501,7 +501,7 @@ func main() {
             <summary>Step-by-step：metadata 的安全邊界</summary>
             <ol class="steps">
               <li>進入 domain 前先清理空 key、空 value。</li>
-              <li>對外回傳 map 時先 clone，避免呼叫端改壞內部 cache。</li>
+              <li>這裡的值是 string，只須淺拷貝；若 cache 的值含有 slice、map 或指標，須另外複製要隔離的資料。</li>
               <li>不要依賴 map iteration 順序；輸出前需要排序。</li>
             </ol>
           </details>

@@ -79,6 +79,8 @@ slices.SortFunc(users, func(a, b User) int {
 
 ### `maps` 套件
 
+[`maps.Clone`](https://pkg.go.dev/maps#Clone) 是淺拷貝：增刪或替換副本的鍵值，不會改變原 map 的項目；若值是 slice、map 或指標，透過這些值修改的資料仍可能共用。下例的值是 int，沒有這層共享。
+
 ```go
 import "maps"
 

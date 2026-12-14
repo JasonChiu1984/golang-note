@@ -1469,7 +1469,7 @@ docker compose up --build</code></pre>
 
     const stdlibCards = [
       ["Go 1.21 slices", [["Clone", "避免污染呼叫端底層 array"], ["Sort", "標準排序"], ["Compact", "移除連續重複"], ["BinarySearch", "回傳 (index, found)"]], "items := slices.Clone(input)\nslices.Sort(items)\nitems = slices.Compact(items)"],
-      ["Go 1.21 maps", [["Clone", "避免外部修改內部 map"], ["Equal", "設定 diff / 測試"], ["DeleteFunc", "依條件清理"], ["版本邊界", "Keys/Values 屬於 Go 1.23+ iterator API"]], "copy := maps.Clone(config)\nmaps.DeleteFunc(copy, func(k, v string) bool { return v == \"\" })"],
+      ["Go 1.21 maps", [["Clone", "淺拷貝：鍵值可獨立增刪，但 slice、map 等值仍可能共用資料"], ["Equal", "設定 diff / 測試"], ["DeleteFunc", "依條件清理"], ["版本邊界", "Keys/Values 屬於 Go 1.23+ iterator API"]], "copy := maps.Clone(config)\nmaps.DeleteFunc(copy, func(k, v string) bool { return v == \"\" })"],
       ["Go 1.22 ServeMux", [["method route", "GET /jobs/{id}"], ["PathValue", "取得 path variable"], ["precedence", "更具體規則優先"], ["標準庫優先", "小型 API 可少依賴 router"]], "mux := http.NewServeMux()\nmux.HandleFunc(\"GET /jobs/{id}\", func(w http.ResponseWriter, r *http.Request) {\n\tid := r.PathValue(\"id\")\n\t_ = id\n})"],
       ["Go 1.23+ maps iterators", [["Keys", "回傳 key iterator"], ["Values", "回傳 value iterator"], ["搭配 slices", "常用 slices.Sorted / slices.Collect"], ["版本限制", "Go 1.21/1.22 專案不可直接使用"]], "keys := slices.Sorted(maps.Keys(config))\nvalues := slices.Collect(maps.Values(config))"]
     ];
