@@ -529,30 +529,34 @@ flowchart BT
 ### 嵌入指標
 
 ```go
-type Logger struct{}
-func (l *Logger) Log(msg string) { fmt.Println(msg) }
+type Logger struct{ Prefix string }
+
+func (l *Logger) Log(msg string) {
+	if l == nil {
+		fmt.Println(msg) // 此方法明確容許 nil 接收者
+		return
+	}
+	fmt.Println(l.Prefix + msg)
+}
 
 type Service struct {
-	*Logger  // 嵌入指標
+	*Logger
 	Name string
 }
 
-// 注意：嵌入指標時，必須初始化，否則是 nil
-svc := Service{
-	Logger: &Logger{},
-	Name:   "api",
-}
-svc.Log("started") // ✓
+svc := Service{Logger: &Logger{Prefix: "API: "}, Name: "api"}
+svc.Log("started") // API: started
 
-// 忘記初始化會 panic
-bad := Service{Name: "api"}
-bad.Log("oops") // panic: nil pointer dereference
+zero := Service{Name: "api"}
+zero.Log("started") // started；Log 收到 nil 接收者，但沒有解參考
 ```
 
-| 嵌入方式 | 語法 | 注意 |
+嵌入的 `*Logger` 未初始化時是 `nil`。呼叫提升的指標接收者方法並不會自動 panic；如果方法沒有檢查 `nil` 就讀取 `l.Prefix`，才會因解參考而 panic。若提升的是值接收者方法，從 `nil` 的嵌入指標呼叫時，取出接收者的值就會 panic，即使方法本身沒有讀欄位。
+
+| 嵌入方式 | 外層值型別的方法集 | 零值注意事項 |
 |---|---|---|
-| 值嵌入 | `Animal` | 自動有零值，安全 |
-| 指標嵌入 | `*Logger` | 必須手動初始化，否則 nil panic |
+| 嵌入 `T` | 提升 `T` 的值接收者方法；外層指標也提升 `*T` 的指標接收者方法 | 欄位自帶 `T` 的零值，是否可用仍取決於方法契約 |
+| 嵌入 `*T` | 外層值與外層指標均可提升 `T` 和 `*T` 的方法（名稱不衝突時） | 欄位預設是 `nil`；除非方法明確支援 `nil`，先初始化再使用 |
 
 ### 嵌入 Interface
 
@@ -705,10 +709,10 @@ func (c C) Hello() string { return c.A.Hello() }
 | 對 nil map 寫入 | map 尚未初始化 | 用 `make(map[string]int)` |
 | 誤以為 slice 複製資料 | slice 複製的是 header | 需要獨立資料時用 `copy` |
 | range string 用 byte index | 中文等多 byte 字元會踩坑 | 用 `for _, r := range text` |
-| 嵌入指標未初始化 | `*Logger` 沒給值就是 nil | 建構時一定要初始化嵌入指標 |
+| 嵌入指標未初始化 | 預設是 `nil`，取用被指向的值可能 panic | 需要讀取值的路徑先初始化；若刻意容許 `nil`，由指標接收者方法處理 |
 | 誤認嵌入是繼承 | `Dog` 不能賦值給 `Animal` 變數 | 用 interface 做多型 |
 | 位置初始化 struct | 加新欄位就壞 | 一律用具名欄位初始化 |
-| method set 不匹配 | 值型別不含 pointer receiver 方法 | 用 `&T{}` 而非 `T{}` |
+| method set 不匹配 | 直接宣告在 `*T` 上的方法不在 `T` 的方法集；提升規則另見嵌入小節 | 對這類直接宣告的方法，用 `&T{}` 滿足介面 |
 
 ## 小練習
 
