@@ -261,14 +261,14 @@ return fmt.Errorf("get user id=%d: %w", id, err)
 // 判斷
 if errors.Is(err, sql.ErrNoRows) { /* not found */ }
 
-// 取出特定錯誤型別
+// 取出特定錯誤型別；比對成功不表示取出的指標非 nil。
 var netErr *net.OpError
-if errors.As(err, &netErr) {
+if errors.As(err, &netErr) && netErr != nil {
     fmt.Println("network op:", netErr.Op)
 }
 
 // Go 1.26+ 泛型版 errors.As
-if netErr, ok := errors.AsType[*net.OpError](err); ok {
+if netErr, ok := errors.AsType[*net.OpError](err); ok && netErr != nil {
     fmt.Println("network op:", netErr.Op)
 }
 
