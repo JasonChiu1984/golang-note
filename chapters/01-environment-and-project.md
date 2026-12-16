@@ -44,11 +44,26 @@ Go 的平台支援不是永久不變。升級 toolchain 時，應把語法/API �
 |---|---|---|
 | **macOS** | Homebrew | `brew install go` |
 | **macOS** | 官方安裝包 | [golang.org/dl](https://golang.org/dl/) 下載 `.pkg` |
-| **Linux (Ubuntu/Debian)** | apt | `sudo apt install golang-go` |
-| **Linux** | 官方 tarball | `sudo tar -C /usr/local -xzf go*.tar.gz` |
+| **Linux (Ubuntu/Debian)** | 套件管理器 | `sudo apt install golang-go`；更新也交由 apt，版本依發行版套件庫。 |
+| **Linux** | 官方 tarball | 依 CPU 架構選檔並驗證 SHA-256；只解開到沒有舊 Go 的目錄。見下方步驟。 |
 | **Windows** | 官方安裝包 | [golang.org/dl](https://golang.org/dl/) 下載 `.msi` |
 | **Windows** | Scoop | `scoop install go` |
-| **任何平台** | 版本管理工具 | `go install golang.org/dl/go1.27.5@latest`，再執行 `go1.27.5 download` |
+| **支援的開發平台** | 指定版本啟動器（需先有可用的 Go） | `go install golang.org/dl/go1.27.5@latest`，把啟動器所在的 `GOBIN`（未設定時通常是 `$HOME/go/bin`）加到 `PATH`，再執行 `go1.27.5 download`。 |
+
+**Linux 手動安裝／升級**：從 [官方下載頁](https://go.dev/dl/) 選擇確切檔名與架構（例如 x86-64 用 `linux-amd64`、64 位元 ARM 用 `linux-arm64`），並核對官方 SHA-256。若舊版由 apt 等套件管理器安裝，循原管理方式升級，不要把手動安裝檔疊到套件目錄。若是手動安裝，先確認舊目錄的來源；切換前可把舊的手動安裝保留在另外的目錄供回復。**不可將新 tarball 解壓覆蓋既有 `/usr/local/go`。** 見 [官方安裝說明](https://go.dev/doc/install#install)。
+
+不必用 sudo 就能在新目錄試裝。以下以 Linux amd64 為例；先把已下載的確切檔案放在目前目錄：
+
+```bash
+archive=go1.27.5.linux-amd64.tar.gz
+sha=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+printf '%s  %s\n' "$sha" "$archive" | sha256sum -c - &&
+  stage=$(mktemp -d) &&
+  tar -C "$stage" -xzf "$archive" &&
+  env -u GOROOT "$stage/go/bin/go" version
+```
+
+如果要將版本供日常使用，再依你的安裝方式設定 `PATH`；確認 `command -v go` 指向預期位置，避免讀到另一套 Go。
 
 ```bash
 # 確認安裝成功
