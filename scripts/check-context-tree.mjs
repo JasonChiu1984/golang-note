@@ -21,3 +21,19 @@ for (const conclusion of [
 }
 
 console.log("context tree: diagram edges, constructor arguments and cancellation notes agree");
+
+const pages = [
+  "docs/index.html",
+  "圖解筆記3-4整合/golang-complete-visual-course.html",
+  "圖解筆記3-4整合/index.html",
+];
+for (const page of pages) {
+  const html = readFileSync(page, "utf8");
+  assert.doesNotMatch(html, /\bctx,\s*_\s*:=\s*context\.WithCancel\(parent\)/, page);
+  assert.equal(
+    html.split("func RunCase${caseID}(parent context.Context) (context.Context, context.CancelFunc) {\\n\\treturn context.WithCancel(parent)\\n}").length,
+    2, page,
+  );
+  assert.match(html, /呼叫端使用完 child 後應呼叫 cancel\(\)/, page);
+}
+console.log("context cancellation ownership: public case and both offline copies agree");

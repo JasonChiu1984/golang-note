@@ -1279,7 +1279,7 @@ docker compose up --build</code></pre>
           `type Case${caseID}Worker struct { Timeout time.Duration }\nfunc RunCase${caseID}(w Case${caseID}Worker, ctx context.Context) error { _, cancel := context.WithTimeout(ctx, w.Timeout); defer cancel(); return nil }`,
           `func RunCase${caseID}() (context.Context, context.CancelFunc) { return signal.NotifyContext(context.Background(), os.Interrupt) }`,
           `func RunCase${caseID}(ctx context.Context, cause error) context.Context { child, cancel := context.WithCancelCause(ctx); cancel(cause); return child }`,
-          `func RunCase${caseID}(parent context.Context) context.Context { ctx, _ := context.WithCancel(parent); return ctx }`,
+          `// 呼叫端使用完 child 後應呼叫 cancel()，例如以 defer cancel() 登記清理。\nfunc RunCase${caseID}(parent context.Context) (context.Context, context.CancelFunc) {\n\treturn context.WithCancel(parent)\n}`,
           `func RunCase${caseID}(ctx context.Context, id string) context.Context { return context.WithValue(ctx, Case${caseID}Key{}, id) }`,
           `type Case${caseID}ContextKey string\nconst Case${caseID}RequestID Case${caseID}ContextKey = "request_id"`,
           `func RunCase${caseID}(cancel context.CancelFunc, cleanup func()) { defer cleanup(); cancel() }`,

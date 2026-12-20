@@ -1399,6 +1399,8 @@ docker compose down -v</code></pre>
         [
           `func RunCase${caseID}(r *http.Request) (context.Context, context.CancelFunc) { return context.WithTimeout(r.Context(), 2*time.Second) }`,
           `func RunCase${caseID}(ctx context.Context, stop func()) { go func(){ <-ctx.Done(); stop() }() }`,
+          `func RunCase${caseID}(verify func(string) bool, next http.Handler) http.Handler {\n\treturn http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n\t\tkey := r.Header.Get("X-API-Key")\n\t\tif key == "" || !verify(key) {\n\t\t\thttp.Error(w, "unauthorized", http.StatusUnauthorized)\n\t\t\treturn\n\t\t}\n\t\tnext.ServeHTTP(w, r)\n\t})\n}`,
+          `func RunCase${caseID}(next http.Handler) http.Handler {\n\treturn http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n\t\tw.Header().Set("X-Content-Type-Options", "nosniff")\n\t\tw.Header().Set("Referrer-Policy", "no-referrer")\n\t\tnext.ServeHTTP(w, r)\n\t})\n}`,
           `func RunCase${caseID}(ctx context.Context, stages ...func(context.Context) error) error { for _, stage := range stages { if err := stage(ctx); err != nil { return err } }; return nil }`,
           `type Case${caseID}Key struct{}\nfunc RunCase${caseID}(ctx context.Context, requestID string) context.Context { return context.WithValue(ctx, Case${caseID}Key{}, requestID) }`,
           `func RunCase${caseID}(parent context.Context, d time.Duration) (context.Context, context.CancelFunc) { return context.WithTimeout(parent, d) }`,
@@ -1409,7 +1411,7 @@ docker compose down -v</code></pre>
           `type Case${caseID}Worker struct { Timeout time.Duration }\nfunc RunCase${caseID}(w Case${caseID}Worker, ctx context.Context) error { _, cancel := context.WithTimeout(ctx, w.Timeout); defer cancel(); return nil }`,
           `func RunCase${caseID}() (context.Context, context.CancelFunc) { return signal.NotifyContext(context.Background(), os.Interrupt) }`,
           `func RunCase${caseID}(ctx context.Context, cause error) context.Context { child, cancel := context.WithCancelCause(ctx); cancel(cause); return child }`,
-          `func RunCase${caseID}(parent context.Context) context.Context { ctx, _ := context.WithCancel(parent); return ctx }`,
+          `// 呼叫端使用完 child 後應呼叫 cancel()，例如以 defer cancel() 登記清理。\nfunc RunCase${caseID}(parent context.Context) (context.Context, context.CancelFunc) {\n\treturn context.WithCancel(parent)\n}`,
           `func RunCase${caseID}(ctx context.Context, id string) context.Context { return context.WithValue(ctx, Case${caseID}Key{}, id) }`,
           `type Case${caseID}ContextKey string\nconst Case${caseID}RequestID Case${caseID}ContextKey = "request_id"`,
           `func RunCase${caseID}(cancel context.CancelFunc, cleanup func()) { defer cleanup(); cancel() }`,
