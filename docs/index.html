@@ -990,6 +990,7 @@ docker compose down -v</code></pre>
     }
 
     function syntaxExamplePoint(category, title) {
+      if (title === "bufio.Scanner") return "Scan() 回傳 false 可能是正常 EOF、讀取失敗或單筆資料超出預設大小限制；迴圈後檢查 scanner.Err()，正常 EOF 為 nil。最後一行沒有換行仍可讀取。";
       if (title === "rate limit ticker") return "等待工作與等待節拍是兩個不同的阻塞點，兩處都要監聽 ctx.Done()。輸入通道關閉且排空就結束，不處理零值工作。收到節拍後再檢查 ctx.Err()，但已開始的工作仍須由 handleJob 配合取消。";
       if (title === "default 非阻塞") return "default 表示當下沒有可接收的值。已關閉且排空的 channel 仍可立即接收，但 ok 為 false；真正送入的 0 則是 ok 為 true。";
       if (title === "select 等多事件") return "用 v, ok := <-ch 區分真實資料與關閉後的零值。已關閉的 channel 仍會先交付緩衝資料；排空後以 ok 為 false 結束。與 ctx.Done() 同時就緒時，select 不保證取消優先。";
@@ -1013,6 +1014,7 @@ docker compose down -v</code></pre>
     }
 
     function syntaxExampleProjectUsage(category, title) {
+      if (title === "bufio.Scanner") return "匯入 bufio、fmt、io；呼叫端必須檢查 ScanLines(r) 的回傳錯誤。已印出的行仍是部分輸出，不能當作完整匯入；若要求全有或全無，需另行設計暫存及提交／回滾。預設 token 大小維持不變。";
       if (title === "rate limit ticker") return "範例需匯入 context、fmt、time，並沿用專案的 Job 型別與 handleJob。用長節拍分別測空佇列取消、取得工作後取消，再測正常關閉與處理錯誤。Ticker.Stop 不會關閉節拍通道；這個節拍器不是滑動視窗配額。";
       const map = {
         "專案與工具鏈": "放進 CI、release script 或新人 onboarding 文件，讓專案操作可重現。",
@@ -1218,7 +1220,7 @@ docker compose down -v</code></pre>
           `dec := json.NewDecoder(r)\nerr := dec.Decode(&payload)`,
           `data, err := os.ReadFile("config.json")`,
           `err := os.WriteFile("out.txt", data, 0644)`,
-          `scanner := bufio.NewScanner(r)\nfor scanner.Scan() { fmt.Println(scanner.Text()) }`,
+          `func ScanLines(r io.Reader) error {\n\tscanner := bufio.NewScanner(r)\n\tfor scanner.Scan() {\n\t\tfmt.Println(scanner.Text())\n\t}\n\tif err := scanner.Err(); err != nil {\n\t\treturn fmt.Errorf("scan lines: %w", err)\n\t}\n\treturn nil\n}`,
           `path := filepath.Join(dir, "config.json")`,
           `now := time.Now()`,
           `t, err := time.Parse(time.RFC3339, raw)`,
