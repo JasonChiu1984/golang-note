@@ -335,9 +335,12 @@ components:
         maxLength: 128
         pattern: "^\\S+$"
       description: >-
-        Optional idempotency key. When the lookup finds a committed job for the
-        key, the API returns it without another enqueue. Concurrent first
-        submissions on PostgreSQL can encounter a uniqueness error instead.
+        Optional idempotency key. The server limits the parsed header value to
+        128 bytes, whereas schema maxLength counts Unicode characters. Prefer
+        non-whitespace ASCII opaque keys; clients must also enforce the byte
+        limit. When the lookup finds a committed job for the key, the API
+        returns it without another enqueue. Concurrent first submissions on
+        PostgreSQL can encounter a uniqueness error instead.
   headers:
     RequestID:
       description: Request correlation id echoed by the server.
@@ -357,7 +360,12 @@ components:
         payload:
           type: string
           maxLength: 4096
-          description: Optional small payload for the teaching example.
+          description: >-
+            Optional small payload for the teaching example. After JSON decoding,
+            the server accepts at most 4096 UTF-8 bytes. Schema maxLength counts
+            Unicode characters, not bytes, so clients must also check the UTF-8
+            byte length. The separate request body limit applies to the entire
+            encoded HTTP body.
     JobStatus:
       type: string
       enum:

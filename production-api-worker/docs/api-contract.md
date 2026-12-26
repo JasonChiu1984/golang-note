@@ -173,6 +173,8 @@ node scripts/check-api-security-contract.mjs
 Idempotency-Key: retry-demo-1
 ```
 
+伺服器對解析後的 `Idempotency-Key` 值限制最多 128 bytes；建議使用無空白的 ASCII 不透明識別字串。OpenAPI 的 `maxLength: 128` 計算 Unicode 字元，不是位元組，因此只是必要上限，不能取代伺服器的位元組檢查。
+
 第一個未命中既有 key 的有效請求會先提交 job，再嘗試排入 worker queue。有效請求若以同一個 `Idempotency-Key` 命中既有 job，回傳原 ID 與當前狀態，不新增資料列，也不重新排隊。Postgres mode 使用 `jobs.idempotency_key` 的 `idx_jobs_idempotency_key` unique index 保護 key 唯一性。
 
 | 情境 | HTTP 與 job 狀態 | 是否再入列 |
@@ -210,6 +212,8 @@ X-Request-ID: request-from-client
 |---|---|---|---|
 | `name` | string | 是 | 不可為空 |
 | `payload` | string | 否 | 最大 4096 bytes |
+
+`payload` 的 4096 bytes 上限是 JSON 解碼後字串的 UTF-8 位元組長度，不是字元數，也不是整個 HTTP body。例如 1365 個「溫」加 1 個 ASCII 字元剛好 4096 bytes；再加 1 個即超限。OpenAPI `maxLength: 4096` 計算 Unicode 字元，客戶端仍須另外檢查 UTF-8 位元組長度。參考 [JSON Schema Validation §6.3.1](https://json-schema.org/draft/2020-12/json-schema-validation#name-maxlength)。
 
 Request body 必須是單一 JSON object；多個 JSON value、未知欄位或格式錯誤都視為 `invalid_input`。整體 body 大小由 `REQUEST_BODY_LIMIT_BYTES` 控制，超限時回 `413 payload_too_large`。
 
