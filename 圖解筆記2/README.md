@@ -205,9 +205,12 @@ flowchart LR
 | 測試 | 驗證行為 |
 |---|---|
 | `TestLinkParserParsesTitleAndLinks` | parser 能取出 title、解析相對與絕對連結 |
+| `TestHTTPFetcherRedirectRelativeLinks` | HTTP 重新導向後以最終回應網址解析相對連結，保留原任務網址作為結果識別 |
 | `TestCrawlerCrawlsDiscoveredLinks` | crawler 能排程 seed 與新發現連結 |
 | `TestCrawlerRetriesThenSucceeds` | 暫時失敗會依 retry 策略再次排程 |
 | `TestCrawlerReturnsContextError` | context 逾時會讓整體流程可中止 |
+
+HTTPFetcher 的 `FetchedPage.URL` 保留原始任務網址；`EffectiveURL` 記錄重新導向後的最終回應網址。簡化的 LinkParser 以 EffectiveURL 作為相對連結的基準（自訂或靜態 Fetcher 未提供時，回退至 URL）。本例僅示範基本 href 擷取，不是完整 HTML 解析器，也不處理 HTML 的 `<base href>`。
 
 ## 8. 從筆記到實務專案的轉換
 

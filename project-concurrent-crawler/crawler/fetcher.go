@@ -46,7 +46,11 @@ func (f *HTTPFetcher) Fetch(ctx context.Context, task Task) (FetchedPage, error)
 		return FetchedPage{}, fmt.Errorf("unexpected status %d", resp.StatusCode)
 	}
 
-	return FetchedPage{URL: task.URL, Body: body, StatusCode: resp.StatusCode}, nil
+	effectiveURL := task.URL
+	if resp.Request != nil && resp.Request.URL != nil {
+		effectiveURL = resp.Request.URL.String()
+	}
+	return FetchedPage{URL: task.URL, EffectiveURL: effectiveURL, Body: body, StatusCode: resp.StatusCode}, nil
 }
 
 type StaticFetcher struct {

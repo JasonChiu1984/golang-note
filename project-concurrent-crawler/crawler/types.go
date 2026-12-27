@@ -12,9 +12,10 @@ type Task struct {
 }
 
 type FetchedPage struct {
-	URL        string
-	Body       []byte
-	StatusCode int
+	URL          string // requested task URL; retained for result identity
+	EffectiveURL string // final response URL after redirects; optional for custom fetchers
+	Body         []byte
+	StatusCode   int
 }
 
 type ParsedPage struct {

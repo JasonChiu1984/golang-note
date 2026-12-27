@@ -18,7 +18,11 @@ func (LinkParser) Parse(page FetchedPage) (ParsedPage, error) {
 	title := strings.TrimSpace(stripSpaces(firstMatch(titlePattern, html)))
 	links := make([]string, 0)
 
-	base, _ := url.Parse(page.URL)
+	baseURL := page.EffectiveURL
+	if baseURL == "" {
+		baseURL = page.URL
+	}
+	base, _ := url.Parse(baseURL)
 	for _, match := range hrefPattern.FindAllStringSubmatch(html, -1) {
 		raw := strings.TrimSpace(match[1])
 		if raw == "" || strings.HasPrefix(raw, "#") {
