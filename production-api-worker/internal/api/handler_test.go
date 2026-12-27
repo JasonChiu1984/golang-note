@@ -389,11 +389,13 @@ func TestSecurityHeadersContract(t *testing.T) {
 }
 
 func TestCORSAllowedOriginsContract(t *testing.T) {
-	handler := newContractHandlerWithOptions(t, nil, WithCORSAllowedOrigins([]string{"https://app.example.com", "http://localhost:5173"}))
+	queue := &fakeQueue{}
+	handler := newContractHandlerWithQueue(t, queue, WithCORSAllowedOrigins([]string{"https://app.example.com", "http://localhost:5173"}))
 
 	req := httptest.NewRequest(http.MethodOptions, "/jobs", nil)
 	req.Header.Set("Origin", "https://app.example.com")
 	req.Header.Set("Access-Control-Request-Method", "POST")
+	req.Header.Set("Access-Control-Request-Headers", "authorization, content-type, idempotency-key, x-request-id")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent {
@@ -405,26 +407,50 @@ func TestCORSAllowedOriginsContract(t *testing.T) {
 	if got := rec.Header().Get("Access-Control-Allow-Methods"); !strings.Contains(got, "POST") || !strings.Contains(got, "OPTIONS") {
 		t.Fatalf("Access-Control-Allow-Methods = %q, want POST and OPTIONS", got)
 	}
-	if got := rec.Header().Get("Access-Control-Allow-Headers"); !strings.Contains(got, "Authorization") || !strings.Contains(got, requestIDHeader) {
-		t.Fatalf("Access-Control-Allow-Headers = %q, want Authorization and %s", got, requestIDHeader)
+	allowedHeaders := rec.Header().Values("Access-Control-Allow-Headers")
+	for _, want := range []string{"Authorization", "Content-Type", requestIDHeader, idempotencyKeyHeader} {
+		if !containsHeaderValue(allowedHeaders, want) {
+			t.Fatalf("Access-Control-Allow-Headers = %v, missing %s", allowedHeaders, want)
+		}
+	}
+	if containsHeaderValue(allowedHeaders, "*") || containsHeaderValue(allowedHeaders, "X-Unlisted") {
+		t.Fatalf("unexpected broad CORS header permission: %v", allowedHeaders)
 	}
 	if got := rec.Header().Values("Vary"); !containsHeaderValue(got, "Origin") {
 		t.Fatalf("Vary = %v, want Origin", got)
 	}
 
-	req = httptest.NewRequest(http.MethodPost, "/jobs", strings.NewReader(`{"name":"resize","payload":"image"}`))
-	req.Header.Set("Origin", "https://app.example.com")
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusAccepted {
-		t.Fatalf("allowed actual request status = %d, want %d: %s", rec.Code, http.StatusAccepted, rec.Body.String())
+	var firstID string
+	for i := 0; i < 2; i++ {
+		req = httptest.NewRequest(http.MethodPost, "/jobs", strings.NewReader(`{"name":"resize","payload":"image"}`))
+		req.Header.Set("Origin", "https://app.example.com")
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(idempotencyKeyHeader, "cors-retry-key")
+		rec = httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("allowed actual request status = %d, want %d: %s", rec.Code, http.StatusAccepted, rec.Body.String())
+		}
+		if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "https://app.example.com" {
+			t.Fatalf("actual Access-Control-Allow-Origin = %q", got)
+		}
+		var job domain.Job
+		if err := json.NewDecoder(rec.Body).Decode(&job); err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			firstID = job.ID
+		} else if job.ID != firstID {
+			t.Fatalf("CORS replay returned %q, want %q", job.ID, firstID)
+		}
 	}
-	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "https://app.example.com" {
-		t.Fatalf("actual Access-Control-Allow-Origin = %q", got)
+	if firstID == "" || len(queue.got) != 1 || queue.got[0].JobID != firstID {
+		t.Fatalf("CORS idempotent replay must enqueue once: %v", queue.got)
 	}
 
 	req = httptest.NewRequest(http.MethodOptions, "/jobs", nil)
 	req.Header.Set("Origin", "https://evil.example")
+	req.Header.Set("Access-Control-Request-Headers", "idempotency-key")
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
@@ -432,6 +458,9 @@ func TestCORSAllowedOriginsContract(t *testing.T) {
 	}
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
 		t.Fatalf("blocked Access-Control-Allow-Origin = %q, want empty", got)
+	}
+	if got := rec.Header().Get("Access-Control-Allow-Headers"); got != "" {
+		t.Fatalf("blocked Access-Control-Allow-Headers = %q, want empty", got)
 	}
 }
 

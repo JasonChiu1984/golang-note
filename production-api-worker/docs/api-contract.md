@@ -384,6 +384,7 @@ CORS_ALLOWED_ORIGINS=https://app.example.com,http://localhost:5173 go run ./cmd/
 | Origin 格式 | exact `http` / `https` origin，例如 `https://app.example.com` 或 `http://localhost:5173` |
 | 禁止格式 | wildcard `*`、path、query、fragment、`file://` |
 | Allowed preflight | `OPTIONS` 回 `204`、`Access-Control-Allow-Origin`、`Access-Control-Allow-Methods`、`Access-Control-Allow-Headers`、`Vary: Origin` |
+| Allowed request headers | `Authorization`、`Content-Type`、`X-Request-ID`、`Idempotency-Key`；明確列入來源的瀏覽器可使用同 key 重送 `POST /jobs`，不使用 wildcard，也不取代 API 認證。 |
 | Blocked preflight | 未列入 allowlist 的 origin 回 `403`，且不回 `Access-Control-Allow-Origin` |
 | Test gate | `go test ./internal/api -run 'TestCORSAllowedOriginsContract' -count=1` |
 
