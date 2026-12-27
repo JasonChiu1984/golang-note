@@ -3,9 +3,9 @@ groups:
     rules:
       - alert: ProductionAPIWorkerHigh5xxRate
         expr: |
-          sum(rate(api_requests_total{status=~"5.."}[5m]))
+          sum(rate(api_requests_total{status=~"5[0-9][0-9]|Internal Server Error|Not Implemented|Bad Gateway|Service Unavailable|Gateway Timeout|HTTP Version Not Supported|Variant Also Negotiates|Insufficient Storage|Loop Detected|Not Extended|Network Authentication Required"}[5m]))
             /
-          clamp_min(sum(rate(api_requests_total[5m])), 1)
+          sum(rate(api_requests_total[5m]))
             > 0.02
         for: 10m
         labels:
@@ -18,9 +18,9 @@ groups:
 
       - alert: ProductionAPIWorkerCritical5xxRate
         expr: |
-          sum(rate(api_requests_total{status=~"5.."}[5m]))
+          sum(rate(api_requests_total{status=~"5[0-9][0-9]|Internal Server Error|Not Implemented|Bad Gateway|Service Unavailable|Gateway Timeout|HTTP Version Not Supported|Variant Also Negotiates|Insufficient Storage|Loop Detected|Not Extended|Network Authentication Required"}[5m]))
             /
-          clamp_min(sum(rate(api_requests_total[5m])), 1)
+          sum(rate(api_requests_total[5m]))
             > 0.05
         for: 5m
         labels:

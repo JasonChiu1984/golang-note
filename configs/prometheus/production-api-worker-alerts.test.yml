@@ -1,0 +1,112 @@
+rule_files:
+- production-api-worker-alerts.yml
+evaluation_interval: 1m
+tests:
+- name: 'actual 503 status text: 10 percent'
+  interval: 1m
+  input_series:
+  - series: api_requests_total{route="/jobs",method="POST",status="Accepted"}
+    values: 0+90x20
+  - series: api_requests_total{route="/jobs",method="POST",status="Service Unavailable"}
+    values: 0+10x20
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: ProductionAPIWorkerHigh5xxRate
+    exp_alerts:
+    - exp_labels: &id001
+        severity: warning
+        service: production-api-worker
+      exp_annotations: &id002
+        summary: production-api-worker 5xx error rate is above 2%
+        description: Check route, method, status labels, then correlate X-Request-ID with logs and traces.
+        runbook_url: production-api-worker/docs/operational-runbook.md#alert-1api-5xx-error-rate-升高
+  - eval_time: 15m
+    alertname: ProductionAPIWorkerCritical5xxRate
+    exp_alerts:
+    - exp_labels: &id003
+        severity: critical
+        service: production-api-worker
+      exp_annotations: &id004
+        summary: production-api-worker 5xx error rate is above 5%
+        description: Treat as an incident. Consider rollback or traffic drain before deeper debugging.
+        runbook_url: production-api-worker/docs/operational-runbook.md#alert-1api-5xx-error-rate-升高
+- name: 'actual 500 status text: 3 percent'
+  interval: 1m
+  input_series:
+  - series: api_requests_total{route="/jobs",method="POST",status="Accepted"}
+    values: 0+97x20
+  - series: api_requests_total{route="/jobs",method="POST",status="Internal Server Error"}
+    values: 0+3x20
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: ProductionAPIWorkerHigh5xxRate
+    exp_alerts:
+    - exp_labels: *id001
+      exp_annotations: *id002
+  - eval_time: 15m
+    alertname: ProductionAPIWorkerCritical5xxRate
+    exp_alerts: []
+- name: 'low traffic: all requests 504'
+  interval: 1m
+  input_series:
+  - series: api_requests_total{route="/jobs",method="POST",status="Accepted"}
+    values: 0+0x20
+  - series: api_requests_total{route="/jobs",method="POST",status="Gateway Timeout"}
+    values: 0+1x20
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: ProductionAPIWorkerHigh5xxRate
+    exp_alerts:
+    - exp_labels: *id001
+      exp_annotations: *id002
+  - eval_time: 15m
+    alertname: ProductionAPIWorkerCritical5xxRate
+    exp_alerts:
+    - exp_labels: *id003
+      exp_annotations: *id004
+- name: below warning
+  interval: 1m
+  input_series:
+  - series: api_requests_total{route="/jobs",method="POST",status="Accepted"}
+    values: 0+99x20
+  - series: api_requests_total{route="/jobs",method="POST",status="Service Unavailable"}
+    values: 0+1x20
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: ProductionAPIWorkerHigh5xxRate
+    exp_alerts: []
+  - eval_time: 15m
+    alertname: ProductionAPIWorkerCritical5xxRate
+    exp_alerts: []
+- name: idle traffic
+  interval: 1m
+  input_series:
+  - series: api_requests_total{route="/jobs",method="POST",status="Accepted"}
+    values: 0+0x20
+  - series: api_requests_total{route="/jobs",method="POST",status="Internal Server Error"}
+    values: 0+0x20
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: ProductionAPIWorkerHigh5xxRate
+    exp_alerts: []
+  - eval_time: 15m
+    alertname: ProductionAPIWorkerCritical5xxRate
+    exp_alerts: []
+- name: 'numeric codes for compatible metrics: low traffic'
+  interval: 1m
+  input_series:
+  - series: api_requests_total{route="/jobs",method="POST",status="Accepted"}
+    values: 0+0x20
+  - series: api_requests_total{route="/jobs",method="POST",status="503"}
+    values: 0+1x20
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: ProductionAPIWorkerHigh5xxRate
+    exp_alerts:
+    - exp_labels: *id001
+      exp_annotations: *id002
+  - eval_time: 15m
+    alertname: ProductionAPIWorkerCritical5xxRate
+    exp_alerts:
+    - exp_labels: *id003
+      exp_annotations: *id004

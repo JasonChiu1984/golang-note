@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 const files = {
   prometheus: "configs/prometheus/prometheus.yml",
   alerts: "configs/prometheus/production-api-worker-alerts.yml",
+  alertTests: "configs/prometheus/production-api-worker-alerts.test.yml",
   compose: "production-api-worker/docker-compose.yml",
   runbook: "production-api-worker/docs/operational-runbook.md",
   readme: "README.md",
@@ -53,6 +54,24 @@ requireTerms(files.alerts, [
   "runbook_url:",
 ]);
 
+// The example exposes http.StatusText, not a numeric status label.
+if (existsSync(files.alerts)) {
+  const rules = readFileSync(files.alerts, "utf8");
+  const expectedSelector = 'status=~"5[0-9][0-9]|Internal Server Error|Not Implemented|Bad Gateway|Service Unavailable|Gateway Timeout|HTTP Version Not Supported|Variant Also Negotiates|Insufficient Storage|Loop Detected|Not Extended|Network Authentication Required"';
+  if (rules.split(expectedSelector).length - 1 !== 2 ||
+      rules.split("sum(rate(api_requests_total[5m]))").length - 1 !== 2 ||
+      rules.includes("clamp_min(sum(rate(api_requests_total[5m])), 1)")) {
+    missing.push("both 5xx alerts must match actual status labels and divide by actual request rate");
+  }
+}
+requireTerms(files.alertTests, [
+  "actual 503 status text",
+  "actual 500 status text",
+  "low traffic: all requests 504",
+  "below warning",
+  "idle traffic",
+  "numeric codes for compatible metrics",
+]);
 requireTerms(files.compose, [
   "prometheus:",
   "prom/prometheus:",

@@ -154,6 +154,15 @@ Structured log schema governance contract gate 固定正式 log evidence 的欄�
 
 ### Alert 1：API 5xx error rate 升高
 
+目前 `api_requests_total` 的 `status` 標籤是 Go `http.StatusText`（例如 `Internal Server Error`、`Service Unavailable`、`Gateway Timeout`），不是數字狀態碼。告警明確匹配 Go 已知的 5xx reason phrase，亦接受數字 500–599；既有指標標籤與查詢不變。若日後使用自訂 HTTP code，須導出數字狀態碼才能完整分類。分母直接用實際請求速率，不設 1 request/s 的下限：低流量時也能正確計算比例。沒有請求時無可定義的錯誤率，5xx 比例告警不觸發；指標缺失另依其他告警判讀。
+
+使用與 Compose 相同的 Prometheus v2.53.0，在 repository 根目錄離線驗證規則：
+
+```bash
+promtool check rules configs/prometheus/production-api-worker-alerts.yml
+promtool test rules configs/prometheus/production-api-worker-alerts.test.yml
+```
+
 1. 查 Prometheus：`api_requests_total` 依 `route`、`method`、`status` 分組。
 2. 找出主要 route：`/jobs`、`/jobs/{id}`、`/metrics` 或 health endpoint。
 3. 用 `X-Request-ID` 對照 structured log 與 trace。
