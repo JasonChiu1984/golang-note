@@ -76,8 +76,18 @@ func (s *Service) CreateJob(ctx context.Context, input domain.JobInput) (domain.
 					return err
 				}
 			}
+			if err := tx.InsertJob(ctx, job); err != nil {
+				return err
+			}
+			// Read the inserted snapshot before commit so the first response
+			// includes the same persisted timestamps as GET and a key replay.
+			persisted, err := tx.GetJob(ctx, job.ID)
+			if err != nil {
+				return err
+			}
+			job = persisted
 			created = true
-			return tx.InsertJob(ctx, job)
+			return nil
 		})
 	})
 	if err != nil {

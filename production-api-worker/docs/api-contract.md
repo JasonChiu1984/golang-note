@@ -237,6 +237,8 @@ X-Request-ID: request-from-client
 }
 ```
 
+首次新增的回應使用同一筆交易內讀回的資料列（包含實際儲存的 `created_at` 與 `updated_at`），交易提交後才嘗試入列；若讀回失敗，交易回滾且不入列。未經 worker 更新時，這兩個時間戳與查詢、同 key 重送的結果一致；任務狀態後續變化時，`updated_at` 可能更新。
+
 ## GET /jobs/{id}
 
 查詢 job 目前狀態。

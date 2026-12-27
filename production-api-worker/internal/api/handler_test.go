@@ -758,3 +758,51 @@ func TestRequestBodyLimitContractAfterFirstJSONValue(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateJobPersistedTimestampContract(t *testing.T) {
+	for _, key := range []string{"", "timestamp-replay"} {
+		t.Run("key="+key, func(t *testing.T) {
+			queue := &fakeQueue{}
+			h := newContractHandlerWithQueue(t, queue)
+			post := func() domain.Job {
+				req := httptest.NewRequest(http.MethodPost, "/jobs", strings.NewReader(`{"name":"resize","payload":"image"}`))
+				if key != "" {
+					req.Header.Set(idempotencyKeyHeader, key)
+				}
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, req)
+				if rec.Code != 202 {
+					t.Fatalf("unexpected POST status %d %s", rec.Code, rec.Body.String())
+				}
+				var j domain.Job
+				if err := json.NewDecoder(rec.Body).Decode(&j); err != nil {
+					t.Fatal(err)
+				}
+				return j
+			}
+			first := post()
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/jobs/"+first.ID, nil))
+			if rec.Code != 200 {
+				t.Fatalf("GET status %d %s", rec.Code, rec.Body.String())
+			}
+			var stored domain.Job
+			if err := json.NewDecoder(rec.Body).Decode(&stored); err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("POST created=%s updated=%s; GET created=%s updated=%s", first.CreatedAt, first.UpdatedAt, stored.CreatedAt, stored.UpdatedAt)
+			if first.CreatedAt.IsZero() || first.UpdatedAt.IsZero() || !first.CreatedAt.Equal(stored.CreatedAt) || !first.UpdatedAt.Equal(stored.UpdatedAt) {
+				t.Errorf("first response timestamps must match the persisted row; got %+v stored %+v", first, stored)
+			}
+			if key != "" {
+				second := post()
+				if second.ID != first.ID || !second.CreatedAt.Equal(first.CreatedAt) || !second.UpdatedAt.Equal(first.UpdatedAt) {
+					t.Errorf("idempotency replay timestamps differ: first %+v second %+v", first, second)
+				}
+			}
+			if len(queue.got) != 1 || queue.got[0].JobID != first.ID {
+				t.Fatalf("enqueue count %d", len(queue.got))
+			}
+		})
+	}
+}

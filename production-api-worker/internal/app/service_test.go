@@ -294,3 +294,38 @@ func (tx *memoryTx) GetJobByIdempotencyKey(ctx context.Context, key string) (dom
 	}
 	return domain.Job{}, domain.ErrNotFound
 }
+
+// A failed read-back is part of the same transaction as the insert.
+type readbackErrorStore struct {
+	*memoryStore
+	readErr error
+}
+type readbackErrorTx struct {
+	Tx
+	readErr error
+}
+
+func (tx readbackErrorTx) GetJob(context.Context, string) (domain.Job, error) {
+	return domain.Job{}, tx.readErr
+}
+func (s readbackErrorStore) WithTx(ctx context.Context, opts *sql.TxOptions, fn func(Tx) error) error {
+	return s.memoryStore.WithTx(ctx, opts, func(tx Tx) error {
+		return fn(readbackErrorTx{Tx: tx, readErr: s.readErr})
+	})
+}
+func TestCreateJobReadbackFailureRollsBackBeforeEnqueue(t *testing.T) {
+	readErr := errors.New("synthetic read-back failure")
+	memory := newMemoryStore()
+	queue := &fakeQueue{}
+	service := NewService(readbackErrorStore{memory, readErr}, queue, noopObs{}, func() string { return "job-readback" })
+	_, err := service.CreateJob(context.Background(), domain.JobInput{Name: "test"})
+	if !errors.Is(err, readErr) {
+		t.Fatalf("expected read-back error, got %v", err)
+	}
+	if _, err := memory.GetJob(context.Background(), "job-readback"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("insert must roll back, got %v", err)
+	}
+	if len(queue.got) != 0 {
+		t.Fatalf("read-back error must prevent enqueue, got %+v", queue.got)
+	}
+}
