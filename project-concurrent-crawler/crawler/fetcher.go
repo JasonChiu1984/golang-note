@@ -46,6 +46,20 @@ func (f *HTTPFetcher) Fetch(ctx context.Context, task Task) (FetchedPage, error)
 		return FetchedPage{}, fmt.Errorf("unexpected status %d", resp.StatusCode)
 	}
 
+	// LimitReader reports EOF at its limit even if the underlying response has
+	// more data. Probe one byte only at the boundary to distinguish a complete
+	// response from truncation (without overflowing maxBody + 1).
+	if int64(len(body)) == f.maxBody {
+		var extra [1]byte
+		n, err := io.ReadFull(resp.Body, extra[:])
+		if n > 0 {
+			return FetchedPage{}, fmt.Errorf("response body exceeds %d bytes", f.maxBody)
+		}
+		if err != io.EOF {
+			return FetchedPage{}, err
+		}
+	}
+
 	effectiveURL := task.URL
 	if resp.Request != nil && resp.Request.URL != nil {
 		effectiveURL = resp.Request.URL.String()
