@@ -35,6 +35,9 @@ func (s *MemoryStore) WithTx(ctx context.Context, opts *sql.TxOptions, fn func(T
 	if ctx == nil {
 		return errors.New("context is required")
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if opts == nil {
 		opts = &sql.TxOptions{Isolation: sql.LevelReadCommitted}
 	}
@@ -44,6 +47,9 @@ func (s *MemoryStore) WithTx(ctx context.Context, opts *sql.TxOptions, fn func(T
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	if s.nextDeadlock {
 		s.nextDeadlock = false
@@ -58,6 +64,10 @@ func (s *MemoryStore) WithTx(ctx context.Context, opts *sql.TxOptions, fn func(T
 	if err := fn(tx); err != nil {
 		return err
 	}
+	// Like database/sql BeginTx, discard a transaction canceled before commit.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.jobs = snapshot
 	return nil
 }
@@ -66,8 +76,14 @@ func (s *MemoryStore) GetJob(ctx context.Context, id string) (domain.Job, error)
 	if ctx == nil {
 		return domain.Job{}, errors.New("context is required")
 	}
+	if err := ctx.Err(); err != nil {
+		return domain.Job{}, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return domain.Job{}, err
+	}
 	job, ok := s.jobs[id]
 	if !ok {
 		return domain.Job{}, fmt.Errorf("job %s: %w", id, domain.ErrNotFound)
