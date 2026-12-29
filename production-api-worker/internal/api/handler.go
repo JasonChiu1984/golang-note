@@ -423,7 +423,8 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 
 type statusRecorder struct {
 	http.ResponseWriter
-	status int
+	status    int
+	committed bool
 }
 
 type errorResponse struct {
@@ -436,6 +437,18 @@ type errorBody struct {
 }
 
 func (r *statusRecorder) WriteHeader(status int) {
-	r.status = status
 	r.ResponseWriter.WriteHeader(status)
+	// Informational responses do not commit the final status (except 101).
+	if !r.committed && (status >= 200 || status == http.StatusSwitchingProtocols) {
+		r.status = status
+		r.committed = true
+	}
+}
+
+func (r *statusRecorder) Write(p []byte) (int, error) {
+	if !r.committed {
+		r.status = http.StatusOK
+		r.committed = true
+	}
+	return r.ResponseWriter.Write(p)
 }

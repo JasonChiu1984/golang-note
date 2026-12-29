@@ -17,7 +17,7 @@ API contract scope coverage 由 `node scripts/check-openapi-contract.mjs` 固定
 | Request decoding gate | `node scripts/check-request-decoding-contract.mjs` 必須固定 `DisallowUnknownFields`、單一 JSON value 檢查、`TestRequestDecodingContract`、OpenAPI、README、章節、Makefile 與 CI 入口 |
 | Idempotency key contract | `POST /jobs` 可帶 `Idempotency-Key`；命中已提交的同一 key 時回原 job、不再入列；PostgreSQL 併發首次提交另有競爭限制 |
 | Idempotency key gate | `node scripts/check-idempotency-key-contract.mjs` 必須固定 header、validation、memory/Postgres repository、migration unique index、`TestIdempotencyKeyContract`、`TestCreateJobIdempotencyKeyContract`、OpenAPI、README、章節、Makefile 與 CI 入口 |
-| API latency metrics contract | `api_request_duration_seconds` 必須以 `route`、`method`、`status` labels 輸出 HTTP latency histogram |
+| API latency metrics contract | `api_request_duration_seconds` 必須以 `route`、`method`、`status` labels 輸出 HTTP latency histogram；`status` 取實際首個最終回應狀態（包含隱含 200），不因後續 WriteHeader 或暫時性 1xx 而改寫（101 為切換協定的最終狀態）。 |
 | API latency metrics gate | `node scripts/check-api-latency-metrics-contract.mjs` 必須固定 runtime histogram、metrics middleware、`TestAPILatencyMetricsContract`、README、章節、Makefile 與 CI 入口 |
 | Service transaction boundary contract | `CreateJob` 必須使用 `sql.TxOptions{Isolation: sql.LevelReadCommitted}` 建立 job，commit 後才 enqueue，queue 滿載時需以 transaction 回寫 `failed` |
 | Service transaction boundary gate | `node scripts/check-service-transaction-boundary-contract.mjs` 必須固定 `TestServiceTransactionBoundaryContract`、service 實作、README、章節、Makefile 與 CI 入口 |
